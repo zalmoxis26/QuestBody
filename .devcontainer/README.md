@@ -7,4 +7,4 @@
 4. Regístrate para crear tu propia cuenta y prueba el flujo del perfil. Los datos viven en SQLite dentro del Codespace; cerrar sesión no los borra. No compartas el enlace del puerto: es privado a tu cuenta.
 5. Para regresar después, abre **github.com/codespaces** e inicia el mismo Codespace.
 
-El contenedor usa SQLite para evitar pedir una base MySQL aparte. Laravel y React sí se ejecutan en Codespaces; no es un mock ni una captura. El avatar y las misiones todavía no están implementados y aparecerán como próximos pasos.
+Si ya habías creado el Codespace y el puerto quedó vacío, los cambios recientes de arranque requieren recrear ese Codespace desde el enlace; no basta con recargar el navegador. El script espera hasta confirmar que Laravel responde antes de abrir el puerto.\n\nEl contenedor usa SQLite para evitar pedir una base MySQL aparte. Laravel y React sí se ejecutan en Codespaces; no es un mock ni una captura. El avatar y las misiones todavía no están implementados y aparecerán como próximos pasos.
