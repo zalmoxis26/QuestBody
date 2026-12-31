@@ -10,12 +10,12 @@ php -m | grep -qi '^pdo_sqlite$' || {
 if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
-php artisan key:generate --force
 sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
 sed -i "s#^DB_DATABASE=.*#DB_DATABASE=/workspaces/QuestBody/database/database.sqlite#" .env
 touch database/database.sqlite
 
 composer install --no-interaction --prefer-dist
+php artisan key:generate --force
 php artisan migrate --force
 npm ci
 npm run build
