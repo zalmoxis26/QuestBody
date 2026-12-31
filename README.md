@@ -93,4 +93,4 @@ Si no tienes computadora, abre el navegador del teléfono e inicia un Codespace 
 
 https://github.com/codespaces/new?repo=zalmoxis26%2FQuestBody&ref=feat%2Fphase-1-foundation
 
-Toca **Create codespace**. El primer arranque instala PHP 8.4, Node 24, las dependencias, configura SQLite y compila React. Después Laravel se inicia en el puerto 8000 y GitHub abre el enlace privado en el navegador. Los pasos completos están en [.devcontainer/README.md](.devcontainer/README.md). El contenedor necesita Codespaces habilitado para tu cuenta; el uso está sujeto a la cuota de GitHub.
+Toca **Create codespace**. El primer arranque instala PHP 8.4, Node 24 y dependencias, configura SQLite y compila React. Laravel sirve ambos en un solo origen por el puerto privado 8000, que GitHub abre en el navegador. Los pasos completos están en [.devcontainer/README.md](.devcontainer/README.md). El contenedor necesita Codespaces habilitado para tu cuenta; el uso está sujeto a la cuota de GitHub.
