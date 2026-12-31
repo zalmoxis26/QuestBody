@@ -6,6 +6,10 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+const codespaceHost = process.env.CODESPACE_NAME
+    ? `${process.env.CODESPACE_NAME}-5173.app.github.dev`
+    : undefined;
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -25,6 +29,18 @@ export default defineConfig({
         }),
     ]),
     server: {
+        host: '0.0.0.0',
+        ...(codespaceHost
+            ? {
+                  origin: `https://${codespaceHost}`,
+                  allowedHosts: [codespaceHost],
+                  hmr: {
+                      protocol: 'wss' as const,
+                      host: codespaceHost,
+                      clientPort: 443,
+                  },
+              }
+            : {}),
         watch: {
             ignored: [
                 '**/.agents/**',
