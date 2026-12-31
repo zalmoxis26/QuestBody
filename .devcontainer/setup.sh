@@ -19,3 +19,5 @@ php artisan key:generate --force
 php artisan migrate --force
 npm ci
 npm run build
+
+bash .devcontainer/start.sh
