@@ -114,7 +114,7 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 
 ## Fase 1 — Primera partida desde el celular
 
-**Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01 y B03 esperan la verificación en MySQL; B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. B04 se validó en SQLite. Las casillas restantes no acreditan trabajo terminado.
+**Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01, B03 y B04 verificados también en MySQL 8.4 mediante [GitHub Actions #1](https://github.com/zalmoxis26/QuestBody/actions/runs/53043724573). El recorrido de registro, perfil, recarga y salida se comprobó con Chromium en viewport móvil 390 × 844. B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. Las casillas restantes no acreditan trabajo terminado.
 
 **Resultado esperado:** una persona crea una cuenta, elige su avatar, registra tres series en una o varias visitas y ve su primera recompensa. Puede cerrar sesión y recuperar su personaje, sus series y sus premios al volver.
 
@@ -147,7 +147,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B01. Preparar el proyecto
 
-- [ ] **Inicio del backend.**
+- [x] **Inicio del backend.**
 - Crear la aplicación con Laravel 13, PHP 8.4 y el kit oficial de React con Inertia. Integrar los archivos iniciales conservando este plan y cualquier trabajo previo.
 - Configurar MySQL, UTF-8, fechas de servidor en UTC, idioma español y autenticación por sesión. Separar configuración local y de prueba. Publicar solo variables de ejemplo sin secretos.
 - Documentar en README los requisitos, instalación, generación de clave, migraciones, carga de datos y arranque. Compilar los recursos de Vite antes del despliegue para poder servirlos sin Node en producción.
@@ -163,7 +163,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B03. Crear el esquema y las relaciones
 
-- [ ] **Depende de:** B01 y el modelo de usuario de B02.
+- [x] **Depende de:** B01 y el modelo de usuario de B02.
 - Crear las migraciones en el orden de la tabla. Usar claves foráneas, campos obligatorios salvo los opcionales indicados y marcas de tiempo UTC. Documentar las relaciones de Eloquent y la reversión en orden inverso.
 - Los nombres de tablas y campos de este bloque son la referencia para la fase 1. Cada tabla tiene un identificador primario salvo que se use una clave compuesta.
 
