@@ -6,8 +6,12 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+const codespaceDomain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || 'app.github.dev';
 const codespaceHost = process.env.CODESPACE_NAME
-    ? `${process.env.CODESPACE_NAME}-5173.app.github.dev`
+    ? `${process.env.CODESPACE_NAME}-5173.${codespaceDomain}`
+    : undefined;
+const codespaceAppOrigin = process.env.CODESPACE_NAME
+    ? `https://${process.env.CODESPACE_NAME}-8000.${codespaceDomain}`
     : undefined;
 
 export default defineConfig({
@@ -33,6 +37,7 @@ export default defineConfig({
         ...(codespaceHost
             ? {
                   origin: `https://${codespaceHost}`,
+                  cors: { origin: codespaceAppOrigin },
                   allowedHosts: [codespaceHost],
                   hmr: {
                       protocol: 'wss' as const,
