@@ -9,11 +9,16 @@
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
   "postStartCommand": "bash .devcontainer/start.sh",
-  "forwardPorts": [8000],
+  "forwardPorts": [8000, 5173],
   "portsAttributes": {
     "8000": {
-      "label": "QuestBody",
+      "label": "QuestBody Laravel",
       "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "5173": {
+      "label": "QuestBody Vite (React)",
+      "onAutoForward": "ignore",
       "visibility": "private"
     }
   },
