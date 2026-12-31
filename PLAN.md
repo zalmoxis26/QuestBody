@@ -114,7 +114,7 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 
 ## Fase 1 — Primera partida desde el celular
 
-**Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01, B03 y B04 verificados también en MySQL 8.4 mediante [GitHub Actions #1](https://github.com/zalmoxis26/QuestBody/actions/runs/53043724573). El recorrido de registro, perfil, recarga y salida se comprobó con Chromium en viewport móvil 390 × 844. B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. Segundo bloque: B05 incorpora el catálogo inicial repetible y un esquema PNG original provisional de la máquina; B06 incorpora el catálogo de apariencia, guardado autenticado y retrato estático editable (5 tonos y 5 camisetas), junto con la interfaz de alta y recuperación de F02. B07–B08 incorporan asignación diaria repetible, expiración y sesión recuperable, con una vista inicial de Hoy que muestra el ejercicio y permite iniciar la sesión. El registro de nuevas series y los premios siguen pendientes (B09–B13). Las pruebas de esta entrega están añadidas, pendientes de ejecución en CI; el GLB y la fotografía autorizada siguen pendientes. Las casillas restantes no acreditan trabajo terminado.
+**Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01, B03 y B04 verificados también en MySQL 8.4 mediante [GitHub Actions #1](https://github.com/zalmoxis26/QuestBody/actions/runs/53043724573). El recorrido de registro, perfil, recarga y salida se comprobó con Chromium en viewport móvil 390 × 844. B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. Segundo bloque: B05 incorpora el catálogo inicial repetible y un esquema PNG original provisional de la máquina; B06 incorpora el catálogo de apariencia, guardado autenticado y retrato estático editable (5 tonos y 5 camisetas), junto con la interfaz de alta y recuperación de F02. B07–B08 incorporan asignación diaria repetible, expiración y sesión recuperable, con una vista inicial de Hoy que muestra el ejercicio y permite iniciar la sesión. El registro de nuevas series y los premios siguen pendientes (B09–B13). La implementación de B05–B08 y la vista inicial de Hoy pasó compilación, TypeScript y 63 pruebas/372 aserciones tanto en SQLite como en MySQL 8.4 en [GitHub Actions](https://github.com/zalmoxis26/QuestBody/actions/runs/53056435567) (código `6a5ce94`). El GLB, la fotografía autorizada, el registro de series (B09) y la prueba de aceptación completa en celular siguen pendientes. Las casillas restantes no acreditan trabajo terminado.
 
 **Resultado esperado:** una persona crea una cuenta, elige su avatar, registra tres series en una o varias visitas y ve su primera recompensa. Puede cerrar sesión y recuperar su personaje, sus series y sus premios al volver.
 
@@ -196,7 +196,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B05. Cargar el contenido inicial
 
-- [ ] **Depende de:** B03. Puede desarrollarse junto con B04.
+- [ ] **Depende de:** B03. Datos y prueba de carga repetible completados; queda sustituir el esquema original por una fotografía autorizada.
 - Crear datos iniciales repetibles por código estable. Primero el ejercicio pendulum_squat con guía, foto autorizada, texto alternativo y equipo. Después la plantilla iron_legs con meta 3, premio 60 XP y Fuerza +1.
 - Añadir el objeto violet_wraps para muñecas y la medalla first_iron vinculada a ese objeto. Identificar los recursos por clave y mantener el origen y licencia junto a cada archivo.
 - Separar los datos de demostración de los datos requeridos por el producto. Las cuentas ficticias solo se crean en entornos de desarrollo.
@@ -204,14 +204,14 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B06. Crear y personalizar el avatar
 
-- [ ] **Depende de:** B04–B05.
+- [x] **Depende de:** B04–B05. Apariencia estática guardada y recuperada; las pruebas verifican edición sin duplicados, rechazo de campos no permitidos y conservación del accesorio. El recurso GLB se resolverá en G01.
 - Definir un catálogo de claves permitidas para el modelo base, tonos de piel y colores de camiseta. Asociar cada clave a su recurso 3D y a su representación estática.
 - Implementar el guardado de la apariencia de la cuenta. Rechazar claves desconocidas, rutas arbitrarias y campos de inventario. Al editar colores conservar el accesorio equipado.
 - **Cierre:** guardar dos veces actualiza el mismo avatar. Un jugador nuevo comienza sin vendas y no puede obtenerlas enviando un campo adicional.
 
 #### B07. Resolver la misión diaria
 
-- [ ] **Depende de:** B04–B06.
+- [x] **Depende de:** B04–B06. Asignación, consulta y vencimiento implementados. Pruebas de API con solicitudes repetidas y día local aprobadas; la verificación de dos pestañas reales queda en I02.
 - Crear una acción de asignación que consulte la fecha del jugador. Bloquear la fila del jugador al asignar. Si ya existe una misión de ese día, devolverla con su progreso. Si falta, copiar los valores de la plantilla.
 - Al vencer el plazo, cerrar la sesión pendiente y marcar la misión incompleta como vencida. Conservar sus series y excluirlas del día siguiente. Mantener las misiones completadas con su estado original. Aplicar esta regla incluso si la app estuvo cerrada al cambiar el día.
 - El acceso a Hoy solo consulta el estado. Si falta la misión, la interfaz solicita su asignación mediante POST. No generar misiones retroactivas por días ausentes.
@@ -229,7 +229,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B08. Iniciar y reanudar una sesión
 
-- [ ] **Depende de:** B07.
+- [x] **Depende de:** B07. Recuperación de la misma sesión y dos series preexistentes comprobada en API; el envío de nuevas series se incorpora en B09 y el recorrido móvil completo se verifica en I02.
 - Resolver la misión dentro de la cuenta, comprobar vigencia y bloquear la fila durante la apertura. Si ya está en curso, devolver la misma sesión y sus series ordenadas. Si está cerrada, devolver su estado y la acción disponible.
 - El progreso se obtiene de las series confirmadas. No mantener un contador independiente que pueda desincronizarse. Salir de la pantalla no finaliza la sesión.
 - **Cierre:** después de guardar dos series, cerrar el navegador y volver a entrar muestra 2/3 y permite guardar únicamente la tercera.
@@ -356,8 +356,8 @@ Las páginas de Inertia sirven la navegación y los datos iniciales. Las operaci
 Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo estado cuando esté disponible.
 
 - [ ] **F01. Preparar los datos de la interfaz.** Depende del contrato HTTP de la sección B. Declarar los tipos de perfil, misión, serie, premio y progreso. Crear una sola función para enviar peticiones JSON con CSRF y traducir errores. Preparar ejemplos de datos para 0/3, 2/3 y 3/3. **Cierre:** los mismos componentes representan los tres estados sin calcular XP.
-- [ ] **F02. Completar el alta.** Depende de F01, B02, B04 y B06. Conectar registro, perfil y opciones del avatar. Validar campos, mostrar vista previa y conservar la selección al regresar. **Cierre:** una recarga en mitad del alta vuelve al primer paso incompleto y evita perfiles duplicados.
-- [ ] **F03. Construir Hoy.** Depende de F02, B07 y B14. Mostrar avatar, nivel, barra de XP, título, objetivo, recompensa y botón Iniciar, Continuar o Ver resumen. Solicitar asignación si falta. Consultar de nuevo al volver a la pestaña o al vencer el día. **Cierre:** salir en 2/3 y regresar muestra Continuar y dos series.
+- [ ] **F02. Completar el alta.** Implementación inicial conectada al perfil y avatar; prueba móvil interactiva pendiente. Depende de F01, B02, B04 y B06. Conectar registro, perfil y opciones del avatar. Validar campos, mostrar vista previa y conservar la selección al regresar. **Cierre:** una recarga en mitad del alta vuelve al primer paso incompleto y evita perfiles duplicados.
+- [ ] **F03. Construir Hoy.** Vista inicial de misión y sesión disponible; barra de XP y resumen de progreso pendientes. Depende de F02, B07 y B14. Mostrar avatar, nivel, barra de XP, título, objetivo, recompensa y botón Iniciar, Continuar o Ver resumen. Solicitar asignación si falta. Consultar de nuevo al volver a la pestaña o al vencer el día. **Cierre:** salir en 2/3 y regresar muestra Continuar y dos series.
 - [ ] **F04. Construir Entrenar.** Depende de F03 y B08–B12. Abrir la foto y los pasos en un panel sin perder el formulario. Mostrar las series guardadas, teclado numérico, unidad y botón accesible con el pulgar. Bloquear el botón mientras se guarda, conservar el UUID ante errores de red y permitir cambiar valores antes de enviar. **Cierre:** solo avanzar tras confirmación del servidor. Una desconexión deja visible el estado pendiente y ofrece reintentar.
 - [ ] **F05. Mostrar el premio y Progreso.** Depende de F04 y B13–B14. Mostrar el avance de nivel, Fuerza, medalla y la opción de equipar las vendas. Diferenciar un primer desbloqueo de una misión posterior. Permitir retirar el objeto en Avatar. **Cierre:** tras volver a entrar, las cuatro pantallas coinciden con los datos de Laravel y no se repite la celebración.
 
