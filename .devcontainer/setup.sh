@@ -15,7 +15,15 @@ sed -i "s#^DB_DATABASE=.*#DB_DATABASE=/workspaces/QuestBody/database/database.sq
 touch database/database.sqlite
 
 composer install --no-interaction --prefer-dist
-php artisan key:generate --force
+if ! grep -qE '^APP_KEY=.+
+php artisan migrate --force
+npm ci
+npm run build
+
+bash .devcontainer/start.sh
+ .env; then
+  php artisan key:generate --force
+fi
 php artisan migrate --force
 npm ci
 npm run build
