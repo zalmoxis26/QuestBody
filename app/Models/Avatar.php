@@ -9,6 +9,14 @@ class Avatar extends Model
 {
     protected $fillable = ['base_key', 'skin_key', 'shirt_key'];
 
+    public function appearance(): array
+    {
+        return [
+            ...$this->only(['base_key', 'skin_key', 'shirt_key']),
+            'wrist_item_code' => $this->wristItem?->code,
+        ];
+    }
+
     /** @return BelongsTo<Player, $this> */
     public function player(): BelongsTo
     {

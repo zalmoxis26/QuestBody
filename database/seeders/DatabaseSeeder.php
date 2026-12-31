@@ -8,7 +8,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // El contenido requerido del juego se incorporará en B05.
+        $this->call(GameContentSeeder::class);
         // No crear cuentas de demostración en producción.
     }
 }

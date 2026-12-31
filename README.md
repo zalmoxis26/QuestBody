@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** primera entrega de la fase 1. El registro, acceso y perfil funcionan. El avatar, las misiones, el registro de series y el motor de premios se incorporarán en los siguientes bloques de [PLAN.md](PLAN.md).
+**Estado:** fase 1, segundo bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de la misión diaria, el inicio y la recuperación de sesión están implementados. El registro de nuevas series y el motor de premios corresponden a los siguientes bloques de [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -55,8 +55,12 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 
 - `GET /` inicio de QuestBody.
 - `/register`, `/login`, `POST /logout`: funcionalidades del starter kit.
-- `GET /jugar` (alias compatible `/dashboard`): Inertia selecciona el paso pendiente. El alta del avatar se muestra como pendiente.
+- `GET /jugar` (alias compatible `/dashboard`): Inertia selecciona el paso pendiente. Después del perfil, se abre el editor del avatar; una vez guardado, se llega a la pantalla del personaje.
 - `PUT /juego/perfil`: petición JSON autenticada, con cookie de sesión y CSRF. Recibe `alias`, `goal` (fuerza/resistencia/bienestar), `timezone` IANA y `unit` (kg/lb). Devuelve `profile`, `next_step`, `local_date` y `expires_at` en UTC. No acepta identificadores de propietario para seleccionar la cuenta. Devuelve 401 sin sesión o 422 para campos inválidos.
+
+- `PUT /juego/avatar`: JSON autenticado con `base_key`, `skin_key` y `shirt_key` del catálogo servido por Laravel. Devuelve `avatar` (incluido `wrist_item_code`) y `next_step`. Requiere un perfil; campos adicionales o claves desconocidas reciben 422. La edición no otorga ni cambia accesorios.
+
+- `GET /juego/hoy`: devuelve la misión del día local sin crearla. `POST /juego/misiones/hoy` la asigna de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz aún no registra nuevas series.
 
 La zona se confirma en la interfaz y deja de ser editable cuando existe una misión. La fecha civil y la siguiente medianoche se calculan en el servidor, respetando los cambios de horario. Para el MVP no se exige verificar el correo antes de crear el perfil; se preservan las funciones de verificación y recuperación de Fortify. Configura un servicio de correo antes del despliegue.
 
@@ -71,7 +75,7 @@ La migración `2026_12_31_000000_create_questbody_tables.php` contiene las 12 ta
 
 Las metas positivas, fechas únicas por jugador, pago único y UUID/posición por sesión están protegidos por restricciones SQL. Los recursos no se exponen por identificadores hasta que existan sus políticas y operaciones. La comprobación de inventario al equipar y la finalización transaccional corresponden a los bloques posteriores B06 y B09–B13.
 
-La reversión elimina las tablas en orden inverso de dependencia. `migrate:rollback` puede borrar datos; úsalo solamente en una base desechable. El seeder actualmente no crea cuentas ni datos ficticios. B05 incorporará los datos del ejercicio y premios.
+La reversión elimina las tablas en orden inverso de dependencia. `migrate:rollback` puede borrar datos; úsalo solamente en una base desechable. El seeder incorpora el ejercicio `pendulum_squat`, la plantilla `iron_legs`, el objeto `violet_wraps` y la medalla `first_iron` sin crear cuentas. En una base ya existente, ejecuta `php artisan db:seed --force` para añadirlos sin borrar el progreso.
 
 ## Pruebas
 
@@ -85,7 +89,7 @@ PHPUnit usa SQLite en memoria de forma predeterminada; el workflow de GitHub ver
 
 ## Origen de la base
 
-Starter kit oficial [laravel/react-starter-kit](https://github.com/laravel/react-starter-kit), árbol `84a528fc23936ad091a42c5b3a6b6edb43b1f9bb` (licencia MIT declarada en su composer.json), adaptado a QuestBody. Las imágenes y modelos de ejercicios todavía no se incluyen.
+Starter kit oficial [laravel/react-starter-kit](https://github.com/laravel/react-starter-kit), árbol `84a528fc23936ad091a42c5b3a6b6edb43b1f9bb` (licencia MIT declarada en su composer.json), adaptado a QuestBody. El retrato estático CSS y el esquema PNG de la máquina son recursos originales de QuestBody. El esquema es una referencia visual provisional; una fotografía autorizada y los modelos 3D quedan pendientes. Ver `public/game/ASSETS.md`.
 
 ## Vista previa desde celular con GitHub Codespaces
 
@@ -93,4 +97,4 @@ Si no tienes computadora, abre el navegador del teléfono e inicia un Codespace 
 
 https://github.com/codespaces/new?repo=zalmoxis26%2FQuestBody&ref=feat%2Fphase-1-foundation
 
-Toca **Create codespace**. El primer arranque instala PHP 8.4, Node 24 y dependencias, configura SQLite y compila React. Laravel sirve ambos en un solo origen por el puerto privado 8000, que GitHub abre en el navegador. Los pasos completos están en [.devcontainer/README.md](.devcontainer/README.md). El contenedor necesita Codespaces habilitado para tu cuenta; el uso está sujeto a la cuota de GitHub.
+Toca **Create codespace**. El primer arranque instala PHP 8.4, Node 24 y dependencias, configura SQLite, carga el catálogo inicial y compila React. Laravel sirve ambos en un solo origen por el puerto privado 8000, que GitHub abre en el navegador. Los pasos completos están en [.devcontainer/README.md](.devcontainer/README.md). El contenedor necesita Codespaces habilitado para tu cuenta; el uso está sujeto a la cuota de GitHub.

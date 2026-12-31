@@ -2,8 +2,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Check, Dumbbell, HeartPulse, LogOut, Shield, UserRound, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
+import TodayMission from '@/game/today-mission';
 import { GameError, gameRequest } from '@/game/http';
-import type { AvatarAppearance, GameStep, Goal, PlayerProfile, SavedProfile } from '@/game/types';
+import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
 
 const goals = [
@@ -17,10 +19,12 @@ function browserTimezone() {
     catch { return 'UTC'; }
 }
 
-type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null };
+type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
-export default function Game({ step, profile }: Props) {
+export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const [editing, setEditing] = useState(step === 'profile');
+    const [editingAvatar, setEditingAvatar] = useState(false);
+    const showAvatar = !editing && (step === 'avatar' || editingAvatar);
     const [form, setForm] = useState<PlayerProfile>(profile ?? {
         alias: '', goal: 'fuerza', timezone: browserTimezone(), unit: 'kg',
     });
@@ -54,7 +58,7 @@ export default function Game({ step, profile }: Props) {
 
     return (
         <div className="qb-shell">
-            <Head title={editing ? 'Tu perfil' : 'Tu partida'} />
+            <Head title={editing ? 'Tu perfil' : showAvatar ? 'Tu avatar' : 'Tu partida'} />
             <header className="qb-header">
                 <Link href="/" className="qb-brand"><span className="qb-logo"><Dumbbell size={22}/></span><span>Quest<span className="qb-accent">Body</span></span></Link>
                 <Link href={logout()} as="button" className="qb-text-button"><LogOut size={17}/> Salir</Link>
@@ -66,7 +70,7 @@ export default function Game({ step, profile }: Props) {
                     <p>Completa misiones reales y construye tu personaje a tu ritmo.</p>
                     <ol className="qb-steps">
                         {([{id:'profile',label:'Perfil de jugador'}, {id:'avatar',label:'Crear avatar'}, {id:'today',label:'Primera misión'}] as const).map((item, i) => {
-                            const current = editing ? 'profile' : step;
+                            const current = editing ? 'profile' : showAvatar ? 'avatar' : step;
                             const complete = (step === 'avatar' && i === 0) || (step === 'today' && i < 2);
                             return <li key={item.id} aria-current={current === item.id ? 'step' : undefined} className={current === item.id ? 'qb-step-current' : ''}>
                                 <span className="qb-step-dot">{complete ? <Check size={15}/> : i+1}</span>{item.label}
@@ -102,13 +106,20 @@ export default function Game({ step, profile }: Props) {
                             <button className="qb-primary" disabled={busy} type="submit">{busy ? 'Guardando…' : 'Guardar perfil'}<ArrowRight size={20}/></button>
                             {profile && <button type="button" className="qb-text-button" onClick={() => {setForm(profile); setEditing(false);}}>Cancelar</button>}
                         </form>
-                    </> : <>
-                        <div className="qb-panel-heading"><Check size={20}/><span>Perfil guardado</span></div>
+                    </> : showAvatar ? (
+                        <AvatarEditor catalog={avatarCatalog} avatar={avatar}
+                            onSaved={() => router.visit('/jugar', { replace: true, preserveState: false })}
+                            onBack={() => { if (avatar) setEditingAvatar(false); else setEditing(true); }} />
+                    ) : <>
+                        <div className="qb-panel-heading"><Check size={20}/><span>Personaje creado</span></div>
                         <h2>Bienvenido, {profile?.alias}.</h2>
-                        <p className="qb-muted">Tu perfil está listo y guardado en tu cuenta.</p>
-                        <dl className="qb-summary"><div><dt>Objetivo</dt><dd>{goals.find((goal) => goal.key === profile?.goal)?.label}</dd></div><div><dt>Unidad</dt><dd>{profile?.unit}</dd></div><div><dt>Zona horaria</dt><dd>{profile?.timezone}</dd></div></dl>
-                        <button type="button" className="qb-secondary" onClick={() => setEditing(true)}>Editar perfil</button>
-                        <div className="qb-next"><div className="qb-mark"><UserRound size={32}/></div><h3>{step === 'avatar' ? 'Tu próximo paso: crear tu avatar' : 'Tu próxima misión'}</h3><p>Esta función se incorporará en el siguiente bloque de desarrollo. Tu perfil ya se conserva al cerrar sesión.</p></div>
+                        {avatar && <AvatarPortrait catalog={avatarCatalog} selection={avatar} />}
+                        <p className="qb-muted">Tu personaje se guarda en tu cuenta y estará listo para tu primera misión.</p>
+                        <div className="qb-character-actions">
+                            <button type="button" className="qb-secondary" onClick={() => setEditingAvatar(true)}>Editar avatar</button>
+                            <button type="button" className="qb-text-button" onClick={() => setEditing(true)}>Editar perfil</button>
+                        </div>
+                        <TodayMission />
                     </>}
                 </section>
             </main>

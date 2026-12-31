@@ -19,7 +19,7 @@ composer install --no-interaction --prefer-dist
 if ! grep -qE '^APP_KEY=.+$' .env; then
   php artisan key:generate --force
 fi
-php artisan migrate --force
+php artisan migrate --seed --force
 npm ci --include=dev
 npm run build
 bash .devcontainer/start.sh

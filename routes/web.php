@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Game\AvatarController;
 use App\Http\Controllers\Game\GameController;
+use App\Http\Controllers\Game\MissionController;
 use App\Http\Controllers\Game\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +12,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/jugar', GameController::class)->name('game');
     Route::get('/dashboard', GameController::class)->name('dashboard');
     Route::put('/juego/perfil', [ProfileController::class, 'update'])->name('game.profile.update');
+    Route::put('/juego/avatar', [AvatarController::class, 'update'])->name('game.avatar.update');
+    Route::get('/juego/hoy', [MissionController::class, 'today'])->name('game.today');
+    Route::post('/juego/misiones/hoy', [MissionController::class, 'assign'])->name('game.mission.assign');
+    Route::post('/juego/misiones/{mission}/sesion', [MissionController::class, 'session'])->whereNumber('mission')->name('game.mission.session');
 });
 
 require __DIR__.'/settings.php';
