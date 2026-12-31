@@ -2,10 +2,11 @@
 set -euo pipefail
 
 cd /workspaces/QuestBody
-php -m | grep -qi '^pdo_sqlite$' || {
-  echo "PHP PDO SQLite is required by the mobile preview container."
+
+if ! php -m | grep -qi '^pdo_sqlite$'; then
+  echo "Falta la extensión PDO SQLite de PHP."
   exit 1
-}
+fi
 
 if [[ ! -f .env ]]; then
   cp .env.example .env
@@ -15,17 +16,10 @@ sed -i "s#^DB_DATABASE=.*#DB_DATABASE=/workspaces/QuestBody/database/database.sq
 touch database/database.sqlite
 
 composer install --no-interaction --prefer-dist
-if ! grep -qE '^APP_KEY=.+
-php artisan migrate --force
-npm ci
-npm run build
-
-bash .devcontainer/start.sh
- .env; then
+if ! grep -qE '^APP_KEY=.+$' .env; then
   php artisan key:generate --force
 fi
 php artisan migrate --force
-npm ci
+npm ci --include=dev
 npm run build
-
 bash .devcontainer/start.sh
