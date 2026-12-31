@@ -114,7 +114,7 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 
 ## Fase 1 — Primera partida desde el celular
 
-**Estado:** planificación. Las casillas representan trabajo pendiente. Este documento no acredita que exista código ni que se hayan ejecutado pruebas.
+**Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01 y B03 esperan la verificación en MySQL; B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. B04 se validó en SQLite. Las casillas restantes no acreditan trabajo terminado.
 
 **Resultado esperado:** una persona crea una cuenta, elige su avatar, registra tres series en una o varias visitas y ve su primera recompensa. Puede cerrar sesión y recuperar su personaje, sus series y sus premios al volver.
 
@@ -188,7 +188,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 
 #### B04. Guardar el perfil y determinar el día local
 
-- [ ] **Depende de:** B02–B03.
+- [x] **Depende de:** B02–B03.
 - Implementar un Form Request y una acción de guardado del perfil. Recortar el alias, exigir de 2 a 30 caracteres y validar objetivo entre fuerza, resistencia y bienestar. Aceptar kg o lb y una zona IANA válida, por ejemplo America/Tijuana.
 - Proponer la zona del navegador y dejar que la persona la confirme. Calcular en Laravel la fecha local y la siguiente medianoche local convertida a UTC. Evitar sumar 24 horas fijas.
 - En esta fase fijar la zona al crear la primera misión. Posponer los cambios de zona a una política de calendario posterior. Guardar el perfil de forma repetible sin crear otra fila.
