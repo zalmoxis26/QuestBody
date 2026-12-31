@@ -19,7 +19,7 @@ class MissionController extends Controller
         $player = $this->player($request);
         $now = CarbonImmutable::now('UTC');
         $day = LocalDay::at($player->timezone, $now);
-        $mission = $player->missions()->where('local_date', $day->date)->first();
+        $mission = $player->missions()->whereDate('local_date', $day->date)->first();
 
         return response()->json([
             'server_time' => $now->toIso8601String(),
@@ -39,7 +39,7 @@ class MissionController extends Controller
             $day = LocalDay::at($player->timezone, $now);
             $this->expireMissions($player, $now);
 
-            $existing = $player->missions()->where('local_date', $day->date)->first();
+            $existing = $player->missions()->whereDate('local_date', $day->date)->first();
             if ($existing) {
                 return $existing;
             }

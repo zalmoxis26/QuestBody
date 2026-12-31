@@ -38,6 +38,7 @@ class GameMissionTest extends TestCase
             ->assertJsonPath('mission.xp_reward', 60)
             ->assertJsonPath('mission.target_sets', 3)->json('mission.id');
 
+        $this->getJson('/juego/hoy')->assertOk()->assertJsonPath('mission.id', $id);
         $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('mission.id', $id);
         $this->assertDatabaseCount('player_missions', 1);
 
