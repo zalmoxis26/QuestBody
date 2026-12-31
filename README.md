@@ -91,6 +91,6 @@ Starter kit oficial [laravel/react-starter-kit](https://github.com/laravel/react
 
 Si no tienes computadora, abre el navegador del teléfono e inicia un Codespace para esta rama:
 
-https://github.com/zalmoxis26/QuestBody/codespaces/new?ref=feat%2Fphase-1-foundation
+https://github.com/codespaces/new?repo=zalmoxis26%2FQuestBody&ref=feat%2Fphase-1-foundation
 
 Toca **Create codespace**. El primer arranque instala PHP 8.4, Node 24, las dependencias, configura SQLite y compila React. Después Laravel se inicia en el puerto 8000 y GitHub abre el enlace privado en el navegador. Los pasos completos están en [.devcontainer/README.md](.devcontainer/README.md). El contenedor necesita Codespaces habilitado para tu cuenta; el uso está sujeto a la cuota de GitHub.
