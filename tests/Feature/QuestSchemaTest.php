@@ -46,7 +46,7 @@ class QuestSchemaTest extends TestCase
         $player->user->player()->create($player->only(['alias', 'timezone', 'unit', 'goal']));
     }
 
-    public function test_player_can_have_only_one_mission_per_local_date(): void
+    public function test_player_cannot_repeat_the_same_mission_on_the_same_date(): void
     {
         $player = $this->player();
         $mission = $this->mission($player);

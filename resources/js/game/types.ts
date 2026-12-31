@@ -31,5 +31,7 @@ export type MissionSummary = {
     exercise: { code: string; name: string; instructions: string; equipment: string; muscle_group: string; image_key: string; image_alt: string };
     session: { id: number; sets: { id: number; position: number; reps: number; load: string; unit: Unit }[] } | null;
 };
-export type TodayResponse = { server_time: string; local_date: string; expires_at: string; mission: MissionSummary | null };
+export type TodayResponse = { server_time: string; local_date: string; expires_at: string; missions: MissionSummary[] };
 export type MissionResponse = { mission: MissionSummary };
+
+export type DailyMissionsResponse = { missions: MissionSummary[] };

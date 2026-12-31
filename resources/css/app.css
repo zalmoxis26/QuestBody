@@ -248,3 +248,16 @@
 .qb-guide p { margin-top:10px; font-size:14px; }
 .qb-next .qb-primary { width:100%; }
 .qb-session-status { background:#c5f36c12; color:var(--qb-accent); border:1px solid #c5f36c45; border-radius:12px; padding:14px; font-size:14px; }
+
+.qb-daily-list { display:grid; gap:10px; margin:16px 0; }
+.qb-daily-card { padding:14px; background:#101625; border:1px solid var(--qb-border); border-radius:14px; }
+.qb-daily-header, .qb-daily-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.qb-daily-header h3 { margin:0; font-size:16px; }
+.qb-daily-header p { margin:4px 0 0; font-size:13px; }
+.qb-daily-xp { color:var(--qb-accent); font-size:12px; font-weight:700; white-space:nowrap; }
+.qb-daily-footer { margin-top:10px; color:var(--qb-muted); font-size:13px; }
+.qb-daily-footer .qb-secondary { min-height:40px; padding:7px 14px; }
+.qb-daily-guide { margin-top:10px; font-size:12px; color:var(--qb-muted); }
+.qb-daily-guide summary { cursor:pointer; }
+.qb-daily-guide p { margin-top:7px; }
+.qb-daily-note { margin-top:8px; font-size:12px; }

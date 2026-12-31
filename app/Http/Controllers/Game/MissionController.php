@@ -19,13 +19,13 @@ class MissionController extends Controller
         $player = $this->player($request);
         $now = CarbonImmutable::now('UTC');
         $day = LocalDay::at($player->timezone, $now);
-        $mission = $player->missions()->whereDate('local_date', $day->date)->first();
+        $missions = $player->missions()->whereDate('local_date', $day->date)->orderBy('id')->get();
 
         return response()->json([
             'server_time' => $now->toIso8601String(),
             'local_date' => $day->date,
             'expires_at' => $day->expiresAt->toIso8601String(),
-            'mission' => $mission ? $this->summary($mission) : null,
+            'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
         ]);
     }
 
@@ -33,34 +33,39 @@ class MissionController extends Controller
     {
         $this->rejectFields($request);
 
-        $mission = DB::transaction(function () use ($request): PlayerMission {
+        $missions = DB::transaction(function () use ($request) {
             $player = $this->player($request, true);
             $now = CarbonImmutable::now('UTC');
             $day = LocalDay::at($player->timezone, $now);
             $this->expireMissions($player, $now);
 
-            $existing = $player->missions()->whereDate('local_date', $day->date)->first();
-            if ($existing) {
-                return $existing;
+            $codes = ['iron_legs', 'chest_power', 'back_power'];
+            $templates = MissionTemplate::whereIn('code', $codes)->get()->keyBy('code');
+            abort_unless($templates->count() === count($codes), 503, 'El catálogo inicial aún no está disponible.');
+
+            foreach ($codes as $code) {
+                $template = $templates[$code];
+                $existing = $player->missions()->whereDate('local_date', $day->date)
+                    ->where('template_id', $template->id)->first();
+                if (! $existing) {
+                    $player->missions()->create([
+                        'template_id' => $template->id,
+                        'exercise_id' => $template->exercise_id,
+                        'local_date' => $day->date,
+                        'timezone' => $player->timezone,
+                        'expires_at' => $day->expiresAt,
+                        'target_sets' => $template->target_sets,
+                        'xp_reward' => $template->xp_reward,
+                        'strength_reward' => $template->strength_reward,
+                        'status' => 'available',
+                    ]);
+                }
             }
 
-            $template = MissionTemplate::where('code', 'iron_legs')->first();
-            abort_unless($template, 503, 'El catálogo inicial aún no está disponible.');
-
-            return $player->missions()->create([
-                'template_id' => $template->id,
-                'exercise_id' => $template->exercise_id,
-                'local_date' => $day->date,
-                'timezone' => $player->timezone,
-                'expires_at' => $day->expiresAt,
-                'target_sets' => $template->target_sets,
-                'xp_reward' => $template->xp_reward,
-                'strength_reward' => $template->strength_reward,
-                'status' => 'available',
-            ]);
+            return $player->missions()->whereDate('local_date', $day->date)->orderBy('id')->get();
         });
 
-        return response()->json(['mission' => $this->summary($mission)]);
+        return response()->json(['missions' => $missions->map(fn ($mission) => $this->summary($mission))->all()]);
     }
 
     public function session(Request $request, int $mission): JsonResponse
@@ -127,7 +132,12 @@ class MissionController extends Controller
 
         return [
             'id' => $mission->id,
-            'title' => 'Piernas de acero',
+            'title' => match ($mission->exercise->code) {
+                'pendulum_squat' => 'Piernas de acero',
+                'chest_press' => 'Poder de pecho',
+                'seated_row' => 'Espalda fuerte',
+                default => $mission->exercise->name,
+            },
             'status' => $mission->status,
             'local_date' => $mission->local_date->toDateString(),
             'expires_at' => $mission->expires_at->toIso8601String(),

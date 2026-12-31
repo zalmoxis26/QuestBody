@@ -30,6 +30,26 @@ class GameContentSeeder extends Seeder
                 'strength_reward' => 1,
             ]);
 
+            foreach ([
+                ['code' => 'chest_press', 'name' => 'Press de pecho en máquina', 'equipment' => 'Máquina de press de pecho', 'muscle' => 'Pecho, tríceps', 'template' => 'chest_power', 'instructions' => 'Ajusta el asiento, apoya la espalda y empuja las asas de forma controlada. Regresa lentamente sin perder la postura.'],
+                ['code' => 'seated_row', 'name' => 'Remo sentado en máquina', 'equipment' => 'Máquina de remo', 'muscle' => 'Espalda, bíceps', 'template' => 'back_power', 'instructions' => 'Ajusta el asiento, mantén el torso estable y lleva las asas hacia ti. Regresa lentamente sin dejar caer el peso.'],
+            ] as $data) {
+                $extra = Exercise::updateOrCreate(['code' => $data['code']], [
+                    'name' => $data['name'],
+                    'instructions' => $data['instructions'],
+                    'equipment' => $data['equipment'],
+                    'muscle_group' => $data['muscle'],
+                    'image_key' => '',
+                    'image_alt' => '',
+                ]);
+                MissionTemplate::updateOrCreate(['code' => $data['template']], [
+                    'exercise_id' => $extra->id,
+                    'target_sets' => 3,
+                    'xp_reward' => 60,
+                    'strength_reward' => 1,
+                ]);
+            }
+
             $item = Item::updateOrCreate(['code' => 'violet_wraps'], [
                 'name' => 'Vendas violetas',
                 'slot' => 'wrist',

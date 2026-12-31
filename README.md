@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** fase 1, segundo bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de la misión diaria, el inicio y la recuperación de sesión están implementados. El registro de nuevas series y el motor de premios corresponden a los siguientes bloques de [PLAN.md](PLAN.md).
+**Estado:** fase 1, segundo bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de nuevas series y el motor de premios corresponden a los siguientes bloques de [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -60,7 +60,7 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 
 - `PUT /juego/avatar`: JSON autenticado con `base_key`, `skin_key` y `shirt_key` del catálogo servido por Laravel. Devuelve `avatar` (incluido `wrist_item_code`) y `next_step`. Requiere un perfil; campos adicionales o claves desconocidas reciben 422. La edición no otorga ni cambia accesorios.
 
-- `GET /juego/hoy`: devuelve la misión del día local sin crearla. `POST /juego/misiones/hoy` la asigna de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz aún no registra nuevas series.
+- `GET /juego/hoy`: devuelve las misiones del día local sin crearlas. `POST /juego/misiones/hoy` asigna tres misiones de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz aún no registra nuevas series.
 
 La zona se confirma en la interfaz y deja de ser editable cuando existe una misión. La fecha civil y la siguiente medianoche se calculan en el servidor, respetando los cambios de horario. Para el MVP no se exige verificar el correo antes de crear el perfil; se preservan las funciones de verificación y recuperación de Fortify. Configura un servicio de correo antes del despliegue.
 
