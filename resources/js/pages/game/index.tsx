@@ -119,7 +119,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             <button type="button" className="qb-secondary" onClick={() => setEditingAvatar(true)}>Editar avatar</button>
                             <button type="button" className="qb-text-button" onClick={() => setEditing(true)}>Editar perfil</button>
                         </div>
-                        <TodayMission />
+                        <TodayMission unit={profile?.unit ?? 'kg'} />
                     </>}
                 </section>
             </main>

@@ -31,7 +31,11 @@ export type MissionSummary = {
     exercise: { code: string; name: string; instructions: string; equipment: string; muscle_group: string; image_key: string; image_alt: string };
     session: { id: number; sets: { id: number; position: number; reps: number; load: string; unit: Unit }[] } | null;
 };
-export type TodayResponse = { server_time: string; local_date: string; expires_at: string; missions: MissionSummary[] };
+export type PlayerProgress = { total_xp: number; level: number; level_xp: number; next_level_cost: number; strength: number };
+export type SetInput = { request_id: string; position: number; reps: number; load: string; unit: Unit };
+export type MissionReward = { xp: number; strength: number; achievement: string | null; item: string | null };
+export type SetResponse = { replayed: boolean; mission: MissionSummary; progress: PlayerProgress; reward: MissionReward | null };
+export type TodayResponse = { server_time: string; local_date: string; expires_at: string; missions: MissionSummary[]; progress: PlayerProgress };
 export type MissionResponse = { mission: MissionSummary };
 
-export type DailyMissionsResponse = { missions: MissionSummary[] };
+export type DailyMissionsResponse = { missions: MissionSummary[]; progress: PlayerProgress };

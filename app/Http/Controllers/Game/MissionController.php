@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\LocalDay;
 use App\Http\Controllers\Controller;
+use App\Models\Achievement;
 use App\Models\MissionTemplate;
 use App\Models\Player;
 use App\Models\PlayerMission;
+use App\Models\XpTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ class MissionController extends Controller
             'local_date' => $day->date,
             'expires_at' => $day->expiresAt->toIso8601String(),
             'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
+            'progress' => $this->progress($player),
         ]);
     }
 
@@ -65,7 +68,10 @@ class MissionController extends Controller
             return $player->missions()->whereDate('local_date', $day->date)->orderBy('id')->get();
         });
 
-        return response()->json(['missions' => $missions->map(fn ($mission) => $this->summary($mission))->all()]);
+        return response()->json([
+            'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
+            'progress' => $this->progress($this->player($request)),
+        ]);
     }
 
     public function session(Request $request, int $mission): JsonResponse
@@ -93,6 +99,122 @@ class MissionController extends Controller
             ['mission' => $this->summary($result)],
             $result->status === 'expired' ? 409 : 200,
         );
+    }
+
+    public function record(Request $request, int $session): JsonResponse
+    {
+        $data = $request->validate([
+            'request_id' => ['required', 'uuid'],
+            'position' => ['required', 'integer', 'min:1', 'max:65535'],
+            'reps' => ['required', 'integer', 'min:1', 'max:10000'],
+            'load' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'unit' => ['required', 'in:kg,lb'],
+        ]);
+        abort_if(array_diff(array_keys($request->all()), array_keys($data)) !== [], 422, 'Campos no permitidos.');
+
+        return DB::transaction(function () use ($request, $session, $data): JsonResponse {
+            $player = $this->player($request, true);
+            $mission = $player->missions()->whereHas('session', fn ($query) => $query->whereKey($session))
+                ->lockForUpdate()->firstOrFail();
+            $workout = $mission->session()->firstOrFail();
+            $now = CarbonImmutable::now('UTC');
+            $load = number_format((float) $data['load'], 2, '.', '');
+            $this->expireMissions($player, $now);
+            $mission->refresh();
+            $existing = $workout->sets()->where('request_id', $data['request_id'])->first();
+            if ($existing) {
+                abort_unless(
+                    (int) $existing->position === (int) $data['position']
+                    && (int) $existing->reps === (int) $data['reps']
+                    && $existing->load === $load && $existing->unit === $data['unit'],
+                    409, 'El intento contiene valores distintos.'
+                );
+
+                return response()->json([
+                    'replayed' => true,
+                    'session_id' => $workout->id,
+                    'set' => $existing->only(['id', 'position', 'reps', 'load', 'unit']),
+                    'mission' => $this->summary($mission),
+                    'progress' => $this->progress($player),
+                    'reward' => null,
+                ]);
+            }
+
+            if ($mission->status !== 'in_progress' || $workout->ended_at !== null) {
+                return response()->json(['message' => 'La misión ya no está disponible.'], 409);
+            }
+
+            $position = $workout->sets()->count() + 1;
+            abort_unless($position === (int) $data['position'] && $position <= $mission->target_sets, 409, 'La posición ya no está disponible.');
+
+            $set = $workout->sets()->create([
+                'position' => $position,
+                'request_id' => $data['request_id'],
+                'reps' => (int) $data['reps'],
+                'load' => $load,
+                'unit' => $data['unit'],
+                'recorded_at' => $now,
+            ]);
+
+            $reward = null;
+            if ($position === (int) $mission->target_sets) {
+                $workout->update(['ended_at' => $now]);
+                $mission->update(['status' => 'completed', 'completed_at' => $now]);
+                $mission->xpTransaction()->create([
+                    'xp_delta' => $mission->xp_reward,
+                    'strength_delta' => $mission->strength_reward,
+                    'awarded_at' => $now,
+                ]);
+
+                $achievement = Achievement::where('code', 'first_iron')->first();
+                abort_unless($achievement, 503, 'El catálogo de recompensas no está disponible.');
+                $earned = $player->achievements()->firstOrCreate(
+                    ['achievement_id' => $achievement->id],
+                    ['player_mission_id' => $mission->id, 'earned_at' => $now],
+                );
+                $item = $player->items()->firstOrCreate(
+                    ['item_id' => $achievement->item_id],
+                    ['acquired_at' => $now],
+                );
+                $reward = [
+                    'xp' => (int) $mission->xp_reward,
+                    'strength' => (int) $mission->strength_reward,
+                    'achievement' => $earned->wasRecentlyCreated ? $achievement->name : null,
+                    'item' => $item->wasRecentlyCreated ? $achievement->item()->firstOrFail()->name : null,
+                ];
+            }
+
+            return response()->json([
+                'replayed' => false,
+                'session_id' => $workout->id,
+                'set' => $set->only(['id', 'position', 'reps', 'load', 'unit']),
+                'mission' => $this->summary($mission),
+                'progress' => $this->progress($player),
+                'reward' => $reward,
+            ], 201);
+        });
+    }
+
+    private function progress(Player $player): array
+    {
+        $transactions = XpTransaction::whereHas('playerMission', fn ($query) => $query->where('player_id', $player->id));
+        $total = (int) (clone $transactions)->sum('xp_delta');
+        $remaining = $total;
+        $level = 1;
+        $cost = 100;
+        while ($remaining >= $cost) {
+            $remaining -= $cost;
+            $level++;
+            $cost += 50;
+        }
+
+        return [
+            'total_xp' => $total,
+            'level' => $level,
+            'level_xp' => $remaining,
+            'next_level_cost' => $cost,
+            'strength' => (int) $transactions->sum('strength_delta'),
+        ];
     }
 
     private function player(Request $request, bool $lock = false): Player

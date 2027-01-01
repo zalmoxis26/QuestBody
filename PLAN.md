@@ -41,7 +41,7 @@ El avatar podrá personalizarse con complexión, tono de piel, peinado, ropa y a
 
 La experiencia (XP) mide el progreso dentro del juego. Las marcas de entrenamiento se guardan por separado.
 
-**Propuesta inicial de XP:** una misión diaria completada otorga 60 XP. El nivel 2 requiere 100 XP desde nivel 1. Cada nivel posterior pide 50 XP más. Completar la semana activa otorga un punto de Constancia. Las sesiones extra se guardan en el historial, sin repetir la recompensa diaria.
+**Propuesta inicial de XP:** cada misión diaria completada otorga 60 XP (hasta 180 XP al completar las tres). El nivel 2 requiere 100 XP desde nivel 1. Cada nivel posterior pide 50 XP más. Completar la semana activa otorga un punto de Constancia. Las sesiones extra se guardan en el historial, sin repetir la recompensa diaria.
 
 Los accesorios son cosméticos. Usar menos peso, descansar más o elegir una alternativa segura no reduce el premio.
 
@@ -114,9 +114,11 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 
 ## Fase 1 — Primera partida desde el celular
 
-**Actualización de alcance:** tres misiones diarias compactas: sentadilla en péndulo, press de pecho y remo sentado, con 3 series cada una. Son ejemplos iniciales y se pueden adaptar después a la rutina y equipo del jugador. No se muestran imágenes; la guía conserva espacio para agregar recursos en una entrega posterior. El registro de series y el pago de XP todavía están pendientes.
+**Actualización de alcance:** tres misiones diarias compactas: sentadilla en péndulo, press de pecho y remo sentado, con 3 series cada una. Son ejemplos iniciales y se pueden adaptar después a la rutina y equipo del jugador. No se muestran imágenes; la guía conserva espacio para agregar recursos en una entrega posterior. El acordeón permite registrar peso y repeticiones por misión; Laravel confirma cada serie y otorga XP, Fuerza y el primer desbloqueo al alcanzar la meta. Cambios implementados, pendientes de verificar con CI y celular.
 
 **Estado:** en desarrollo (primera entrega, 31/12/2026). Se incorporaron Laravel 13 y el kit React, el esquema B03 y el alta de perfil. Pruebas locales: 54 casos y 228 aserciones (SQLite), migración/reversión y compilación Vite correctas. B01, B03 y B04 verificados también en MySQL 8.4 mediante [GitHub Actions #1](https://github.com/zalmoxis26/QuestBody/actions/runs/53043724573). El recorrido de registro, perfil, recarga y salida se comprobó con Chromium en viewport móvil 390 × 844. B02 tiene aislamiento de perfiles probado y queda pendiente completar las políticas de los recursos que se implementarán después. Segundo bloque: B05 incorpora el catálogo inicial repetible y un esquema PNG original provisional de la máquina; B06 incorpora el catálogo de apariencia, guardado autenticado y retrato estático editable (5 tonos y 5 camisetas), junto con la interfaz de alta y recuperación de F02. B07–B08 incorporan asignación diaria repetible, expiración y sesión recuperable, con una vista inicial de Hoy que muestra el ejercicio y permite iniciar la sesión. El registro de nuevas series y los premios siguen pendientes (B09–B13). La implementación de B05–B08 y la vista inicial de Hoy pasó compilación, TypeScript y 63 pruebas/372 aserciones tanto en SQLite como en MySQL 8.4 en [GitHub Actions](https://github.com/zalmoxis26/QuestBody/actions/runs/53056435567) (código `6a5ce94`). El GLB, la fotografía autorizada, el registro de series (B09) y la prueba de aceptación completa en celular siguen pendientes. Las casillas restantes no acreditan trabajo terminado.
+
+**Tercer bloque (B09–B12, F03–F04 parcial):** registro persistente por misión, reintento con UUID, XP y Fuerza calculados en Laravel, primera medalla y objeto en transacción. Tres tarjetas en acordeón, sin imágenes reales, con campos de peso y repeticiones, resumen y barra de nivel. Pruebas agregadas; las casillas siguen pendientes hasta comprobar la ejecución. El equipamiento y la vitrina (B13–B15, F05) quedan para el siguiente bloque.
 
 **Resultado esperado:** una persona crea una cuenta, elige su avatar, registra tres series en una o varias visitas y ve su primera recompensa. Puede cerrar sesión y recuperar su personaje, sus series y sus premios al volver.
 
@@ -137,9 +139,9 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 ### Alcance y decisiones propuestas
 
 - Una cuenta tiene un jugador y un avatar. La fase 1 admite un personaje base, opciones de piel y camiseta, y una ranura de muñecas.
-- Se ofrece una sola misión de fuerza por fecha local, “Piernas de acero”. La meta es registrar tres series de sentadilla en péndulo. Es un ejemplo de producto para validar el recorrido. La selección según calendario, descansos, equipo y alternativas corresponde a la fase 2.
+- Se ofrecen tres misiones de fuerza por fecha local: “Piernas de acero”, “Poder de pecho” y “Espalda fuerte”. Cada misión tiene una meta independiente de tres series. Es un ejemplo de producto para validar el recorrido. La selección según calendario, descansos, equipo y alternativas corresponde a la fase 2.
 - La misión se puede retomar durante ese día. La tercera serie la completa automáticamente. No hay botón adicional para reclamar XP. Las correcciones posteriores al envío se incorporan en fase 3.
-- Cada misión completada otorga 60 XP y 1 punto de Fuerza. La primera otorga también la medalla “Primer hierro” y las vendas violetas. Equiparlas es opcional. El resto de atributos y premios queda para las fases siguientes.
+- Cada misión completada otorga 60 XP y 1 punto de Fuerza. La primera misión de fuerza completada otorga también la medalla “Primer hierro” y las vendas violetas. Equiparlas es opcional. El resto de atributos y premios queda para las fases siguientes.
 - El servidor conserva las series confirmadas. Si se pierde la red, la interfaz indica qué falta confirmar. La fase 1 requiere conexión para guardar.
 - La dirección artística definitiva está pendiente. El primer modelo debe poder reemplazarse sin cambiar las reglas del juego.
 
@@ -177,7 +179,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 | avatars | player_id, base_key, skin_key, shirt_key, wrist_item_id opcional | Un avatar por jugador. La prenda debe estar en su inventario |
 | exercises | code, name, instructions, equipment, muscle_group, image_key, image_alt | code único |
 | mission_templates | code, exercise_id, target_sets, xp_reward, strength_reward | code único. Meta positiva |
-| player_missions | player_id, template_id, exercise_id, local_date, timezone, expires_at, target_sets, xp_reward, strength_reward, status, completed_at opcional | Única por jugador y fecha local. Copiar meta y premios al asignar |
+| player_missions | player_id, template_id, exercise_id, local_date, timezone, expires_at, target_sets, xp_reward, strength_reward, status, completed_at opcional | Única por jugador, fecha local y plantilla. Copiar meta y premios al asignar |
 | workout_sessions | player_mission_id, started_at, ended_at opcional | Una sesión por misión |
 | exercise_sets | workout_session_id, position, request_id, reps, load, unit, recorded_at | Únicas las parejas sesión/posición y sesión/request_id |
 | xp_transactions | player_mission_id, xp_delta, strength_delta, awarded_at | Un movimiento de finalización por misión |
@@ -186,7 +188,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 | player_items | player_id, item_id, acquired_at | Única por jugador y objeto |
 
 - Guardar la carga en decimal con dos posiciones y su unidad original. La fecha civil de la misión se guarda aparte de los instantes UTC. Indexar las consultas de historial por jugador y fecha.
-- **Cierre:** una base limpia admite el esquema completo. Las restricciones impiden crear dos perfiles para una cuenta, dos misiones para la misma fecha o dos premios por la misma misión.
+- **Cierre:** una base limpia admite el esquema completo. Las restricciones impiden crear dos perfiles para una cuenta, dos asignaciones de la misma plantilla para la misma fecha o dos premios por la misma misión.
 
 #### B04. Guardar el perfil y determinar el día local
 
@@ -227,7 +229,7 @@ Laravel decide quién puede actuar, qué cuenta como serie, cuándo termina la m
 | available o in_progress | Vencer el plazo | expired | Conservar historial sin premio |
 | completed | Volver a abrir | completed | Mostrar resumen existente |
 
-- **Cierre:** abrir Hoy en dos pestañas genera una sola asignación. Una petición atrasada nunca agrega series a la misión del día nuevo.
+- **Cierre:** abrir Hoy en dos pestañas genera una asignación por plantilla (tres en total). Una petición atrasada nunca agrega series a la misión del día nuevo.
 
 #### B08. Iniciar y reanudar una sesión
 
@@ -327,7 +329,7 @@ Las páginas de Inertia sirven la navegación y los datos iniciales. Las operaci
 }
 ```
 
-**Respuesta propuesta al completar la primera misión** con HTTP 201.
+**Respuesta al completar la primera misión** con HTTP 201 (extracto de la respuesta; `mission` contiene también el resumen completo con ejercicio y sesión). Los nombres de premio son textos de presentación; los códigos se conservan en el catálogo.
 
 ```json
 {
@@ -336,7 +338,7 @@ Las páginas de Inertia sirven la navegación y los datos iniciales. Las operaci
   "set": { "id": 83, "position": 3, "reps": 10, "load": "40.00", "unit": "kg" },
   "mission": { "id": 17, "status": "completed", "sets_done": 3, "target_sets": 3 },
   "progress": { "total_xp": 60, "level": 1, "level_xp": 60, "next_level_cost": 100, "strength": 1 },
-  "reward": { "xp": 60, "strength": 1, "achievement": "first_iron", "item": "violet_wraps" }
+  "reward": { "xp": 60, "strength": 1, "achievement": "Primer hierro", "item": "Vendas violetas" }
 }
 ```
 

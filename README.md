@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** fase 1, segundo bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de nuevas series y el motor de premios corresponden a los siguientes bloques de [PLAN.md](PLAN.md).
+**Estado:** fase 1, segundo bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, pendientes de validación con CI; equipamiento y vitrina quedan pendientes. Ver [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -60,7 +60,7 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 
 - `PUT /juego/avatar`: JSON autenticado con `base_key`, `skin_key` y `shirt_key` del catálogo servido por Laravel. Devuelve `avatar` (incluido `wrist_item_code`) y `next_step`. Requiere un perfil; campos adicionales o claves desconocidas reciben 422. La edición no otorga ni cambia accesorios.
 
-- `GET /juego/hoy`: devuelve las misiones del día local sin crearlas. `POST /juego/misiones/hoy` asigna tres misiones de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz aún no registra nuevas series.
+- `GET /juego/hoy`: devuelve las misiones del día local sin crearlas. `POST /juego/misiones/hoy` asigna tres misiones de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz permite registrar series en cada acordeón. `POST /juego/sesiones/{id}/series` recibe request_id (UUID), position, reps, load y unit; devuelve la misión actualizada, progreso y recompensa si se completó. El UUID evita duplicados. La tercera serie otorga 60 XP, Fuerza +1 y, una sola vez, la medalla Primer hierro y las vendas violetas.
 
 La zona se confirma en la interfaz y deja de ser editable cuando existe una misión. La fecha civil y la siguiente medianoche se calculan en el servidor, respetando los cambios de horario. Para el MVP no se exige verificar el correo antes de crear el perfil; se preservan las funciones de verificación y recuperación de Fortify. Configura un servicio de correo antes del despliegue.
 
@@ -73,7 +73,7 @@ La migración `2026_12_31_000000_create_questbody_tables.php` contiene las 12 ta
 - Misión → sesión y transacción XP (1:1); sesión → series ordenables por posición.
 - Medalla → objeto; jugador → registros de medallas e inventario con unicidad por objeto.
 
-Las metas positivas, fechas únicas por jugador, pago único y UUID/posición por sesión están protegidos por restricciones SQL. Los recursos no se exponen por identificadores hasta que existan sus políticas y operaciones. La comprobación de inventario al equipar y la finalización transaccional corresponden a los bloques posteriores B06 y B09–B13.
+Las metas positivas, asignaciones únicas por jugador, fecha y plantilla, pago único y UUID/posición por sesión están protegidos por restricciones SQL. Los recursos no se exponen por identificadores hasta que existan sus políticas y operaciones. La finalización transaccional forma parte del registro de series; la comprobación de inventario al equipar queda pendiente.
 
 La reversión elimina las tablas en orden inverso de dependencia. `migrate:rollback` puede borrar datos; úsalo solamente en una base desechable. El seeder incorpora el ejercicio `pendulum_squat`, la plantilla `iron_legs`, el objeto `violet_wraps` y la medalla `first_iron` sin crear cuentas. En una base ya existente, ejecuta `php artisan db:seed --force` para añadirlos sin borrar el progreso.
 

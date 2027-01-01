@@ -16,6 +16,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/juego/hoy', [MissionController::class, 'today'])->name('game.today');
     Route::post('/juego/misiones/hoy', [MissionController::class, 'assign'])->name('game.mission.assign');
     Route::post('/juego/misiones/{mission}/sesion', [MissionController::class, 'session'])->whereNumber('mission')->name('game.mission.session');
+    Route::post('/juego/sesiones/{session}/series', [MissionController::class, 'record'])->whereNumber('session')->name('game.session.record');
 });
 
 require __DIR__.'/settings.php';
