@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PlayerMission extends Model
 {
-    protected $fillable = ['template_id', 'exercise_id', 'local_date', 'timezone', 'expires_at', 'target_sets', 'xp_reward', 'strength_reward', 'status', 'completed_at'];
+    protected $fillable = ['template_id', 'exercise_id', 'local_date', 'timezone', 'expires_at', 'target_sets', 'target_minutes', 'xp_reward', 'strength_reward', 'status', 'completed_at'];
 
     protected function casts(): array
     {

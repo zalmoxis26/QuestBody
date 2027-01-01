@@ -8,12 +8,6 @@ use Illuminate\Support\Facades\DB;
 
 class TrainingProgress
 {
-    // Daily missions award their full reward upon completion.
-    public static function missionXp(int $reward, int $target, int $done): int
-    {
-        return $done >= $target && $target > 0 ? $reward : 0;
-    }
-
     public static function activityXp(string $category, int $minutes): int
     {
         return $category === 'strength' ? 10 : min(60, max(0, $minutes));
@@ -23,14 +17,6 @@ class TrainingProgress
     {
         $transactions = XpTransaction::whereHas('playerMission', fn ($query) => $query->where('player_id', $player->id));
         $total = (int) (clone $transactions)->sum('xp_delta');
-        $partial = DB::table('player_missions as m')
-            ->join('workout_sessions as w', 'w.player_mission_id', '=', 'm.id')
-            ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
-            ->leftJoin('xp_transactions as x', 'x.player_mission_id', '=', 'm.id')
-            ->where('m.player_id', $player->id)->whereNull('x.id')
-            ->groupBy('m.id', 'm.xp_reward', 'm.target_sets')
-            ->selectRaw('m.id, m.xp_reward, m.target_sets, COUNT(s.id) as sets_done')->get();
-        $total += $partial->sum(fn ($m) => self::missionXp((int) $m->xp_reward, (int) $m->target_sets, (int) $m->sets_done));
         $activities = DB::table('player_activities')->where('player_id', $player->id)->whereNull('deleted_at');
         $totals = (clone $activities)->selectRaw('category, SUM(minutes) as minutes, COUNT(*) as entries')
             ->groupBy('category')->get()->keyBy('category');
@@ -47,11 +33,24 @@ class TrainingProgress
         }
 
         $minutes = $totals->map(fn ($row) => (int) $row->minutes);
+        // Mission minutes contribute to attributes, never to extra-activity XP.
+        $recorded = DB::table('player_missions as m')
+            ->join('workout_sessions as w', 'w.player_mission_id', '=', 'm.id')
+            ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
+            ->where('m.player_id', $player->id);
+        $byCategory = (clone $recorded)->join('exercises as e', 'e.id', '=', 'm.exercise_id')
+            ->groupBy('e.category')->selectRaw('e.category, SUM(s.minutes) as minutes, COUNT(*) as entries')->get();
+        $missionSets = 0;
+        foreach ($byCategory as $row) {
+            if ($row->category === 'strength') {
+                $missionSets = (int) $row->entries;
+            } else {
+                $minutes[$row->category] = (int) ($minutes[$row->category] ?? 0) + (int) $row->minutes;
+            }
+        }
         $extraSets = (int) ($totals->get('strength')->entries ?? 0);
         $completed = $player->missions()->where('status', 'completed');
-        $dates = DB::table('player_missions as m')->join('workout_sessions as w', 'w.player_mission_id', '=', 'm.id')
-            ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
-            ->where('m.player_id', $player->id)->distinct()->pluck('m.local_date')
+        $dates = $recorded->distinct()->pluck('m.local_date')
             ->merge((clone $activities)->distinct()->pluck('local_date'))->unique()->count();
 
         if ($level === 50) {
@@ -65,6 +64,7 @@ class TrainingProgress
             'next_level_cost' => $cost,
             'strength' => (int) $transactions->sum('strength_delta') + intdiv($extraSets, 3),
             'extra_sets' => $extraSets,
+            'strength_sets' => $missionSets + $extraSets,
             'activity_xp' => $activityXp,
             'resistance' => intdiv((int) ($minutes['cardio'] ?? 0), 10),
             'agility' => intdiv((int) ($minutes['agility'] ?? 0), 10),
@@ -75,6 +75,8 @@ class TrainingProgress
             'mobility_minutes' => (int) ($minutes['mobility'] ?? 0),
             'completed_missions' => (clone $completed)->count(),
             'rank' => match (true) {
+                $level === 50 => 'Leyenda',
+                $level >= 25 => 'Élite',
                 $level >= 10 => 'Campeón',
                 $level >= 5 => 'Veterano',
                 $level >= 3 => 'Atleta',
@@ -83,22 +85,29 @@ class TrainingProgress
         ];
     }
 
-    private static function milestones(array $stats): array
-    {
-        return [
-            ['first_avatar', 'El comienzo', 'Crea tu primer avatar.', true],
-            ['first_cardio', 'En marcha', 'Registra tus primeros minutos de cardio.', $stats['cardio_minutes'] > 0],
-            ['first_mobility', 'Sin rigidez', 'Registra una actividad de movilidad.', $stats['mobility_minutes'] > 0],
-            ['first_agility', 'Reflejos', 'Registra una actividad de coordinación.', $stats['agility_minutes'] > 0],
-            ['three_missions', 'Triple desafío', 'Completa 3 misiones diarias en total.', $stats['completed_missions'] >= 3],
-            ['ten_missions', 'Voluntad de hierro', 'Completa 10 misiones en total.', $stats['completed_missions'] >= 10],
-            ['three_days', 'Disciplina', 'Registra actividad en 3 días distintos.', $stats['consistency'] >= 3],
-            ['seven_days', 'Paso firme', 'Registra actividad en 7 días distintos.', $stats['consistency'] >= 7],
-            ['cardio_60', 'Motor en marcha', 'Acumula 60 minutos de cardio.', $stats['cardio_minutes'] >= 60],
-            ['level_5', 'Veterano', 'Alcanza el nivel 5.', $stats['level'] >= 5],
-            ['level_10', 'Campeón', 'Alcanza el nivel 10.', $stats['level'] >= 10],
-        ];
-    }
+    private const TRACKS = [
+        // Code, title, requirement, collection, counter, threshold.
+        ['first_avatar', 'El comienzo', 'Crea tu primer avatar.', 'Trayectoria', 'avatar', 1],
+        ['first_cardio', 'En marcha', 'Registra tu primer minuto de cardio.', 'Movimiento', 'cardio_minutes', 1],
+        ['first_mobility', 'Sin rigidez', 'Registra tu primer minuto de movilidad.', 'Movimiento', 'mobility_minutes', 1],
+        ['first_agility', 'Reflejos', 'Registra tu primer minuto de agilidad.', 'Movimiento', 'agility_minutes', 1],
+        ['three_missions', 'Triple desafío', 'Completa 3 misiones.', 'Misiones', 'completed_missions', 3],
+        ['ten_missions', 'Voluntad de hierro', 'Completa 10 misiones.', 'Misiones', 'completed_missions', 10],
+        ['three_days', 'Disciplina', 'Entrena en 3 días distintos.', 'Constancia', 'consistency', 3],
+        ['seven_days', 'Paso firme', 'Entrena en 7 días distintos.', 'Constancia', 'consistency', 7],
+        ['cardio_60', 'Motor en marcha', 'Acumula 60 minutos de cardio.', 'Movimiento', 'cardio_minutes', 60],
+        ['level_5', 'Veterano', 'Alcanza el nivel 5.', 'Trayectoria', 'level', 5],
+        ['level_10', 'Campeón', 'Alcanza el nivel 10.', 'Trayectoria', 'level', 10],
+        ['level_25', 'Élite', 'Alcanza el nivel 25.', 'Trayectoria', 'level', 25],
+        ['level_50', 'Leyenda', 'Alcanza el nivel máximo de 50.', 'Trayectoria', 'level', 50],
+        ['sets_15', 'Forja', 'Registra 15 series de fuerza.', 'Fuerza', 'strength_sets', 15],
+        ['sets_50', 'Titán', 'Registra 50 series de fuerza.', 'Fuerza', 'strength_sets', 50],
+        ['sets_150', 'Coloso', 'Registra 150 series de fuerza.', 'Fuerza', 'strength_sets', 150],
+        ['missions_50', 'Imparable', 'Completa 50 misiones.', 'Misiones', 'completed_missions', 50],
+        ['days_30', 'Ritmo propio', 'Entrena en 30 días distintos.', 'Constancia', 'consistency', 30],
+        ['mobility_60', 'Fluidez', 'Acumula 60 minutos de movilidad.', 'Movimiento', 'mobility_minutes', 60],
+        ['agility_60', 'Relámpago', 'Acumula 60 minutos de agilidad.', 'Movimiento', 'agility_minutes', 60],
+    ];
 
     public static function awardAvatar(Player $player): void
     {
@@ -107,29 +116,37 @@ class TrainingProgress
         ]);
     }
 
-    /** Persist unlocks exactly once; callers must resolve the authenticated player. */
+    public static function newBadges(Player $player, array $stats): array
+    {
+        return array_column(array_filter(self::syncBadges($player, $stats), fn ($badge) => $badge['new']), 'name');
+    }
+
     public static function syncBadges(Player $player, array $stats, bool $correct = false): array
     {
-        $definitions = self::milestones($stats);
-        $earned = DB::table('player_badges')->where('player_id', $player->id)->pluck('earned_at', 'code');
-        foreach ($definitions as [$code, $name, $criterion, $eligible]) {
-            if ($correct && ! $eligible && $earned->has($code)) {
-                DB::table('player_badges')->where('player_id', $player->id)->where('code', $code)->delete();
+        $stats['avatar'] = 1;
+        $badges = DB::table('player_badges')->where('player_id', $player->id);
+        $earned = (clone $badges)->pluck('earned_at', 'code');
+        $result = [];
+        foreach (self::TRACKS as [$code, $name, $criterion, $group, $counter, $target]) {
+            $current = min($target, $stats[$counter]);
+            $eligible = $current >= $target;
+            $at = $earned->get($code);
+            $new = false;
+            if ($correct && ! $eligible && $at !== null) {
+                (clone $badges)->where('code', $code)->delete();
+                $at = null;
             }
-            if ($eligible && ! $earned->has($code)) {
-                DB::table('player_badges')->insertOrIgnore([
-                    'player_id' => $player->id, 'code' => $code, 'earned_at' => now(),
+            if ($eligible && $at === null) {
+                $at = now()->toDateTimeString();
+                $new = (bool) DB::table('player_badges')->insertOrIgnore([
+                    'player_id' => $player->id, 'code' => $code, 'earned_at' => $at,
                 ]);
             }
+            $result[] = compact('code', 'name', 'criterion', 'group', 'current', 'target', 'new') + [
+                'unlocked' => $at !== null, 'earned_at' => $at,
+            ];
         }
-        $earned = DB::table('player_badges')->where('player_id', $player->id)->pluck('earned_at', 'code');
 
-        return array_map(fn ($badge) => [
-            'code' => $badge[0],
-            'name' => $badge[1],
-            'criterion' => $badge[2],
-            'unlocked' => $earned->has($badge[0]),
-            'earned_at' => $earned->get($badge[0]),
-        ], $definitions);
+        return $result;
     }
 }

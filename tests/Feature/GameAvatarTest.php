@@ -128,6 +128,7 @@ class GameAvatarTest extends TestCase
         $this->putJson('/juego/avatar/munecas', [])->assertUnprocessable();
         $this->putJson('/juego/avatar/munecas', ['item_code' => null, 'player_id' => $other->id])->assertUnprocessable();
 
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
         $mission = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions.0.id');
         $session = $this->postJson("/juego/misiones/{$mission}/sesion")->assertOk()->json('mission.session.id');
         foreach ([1, 2, 3] as $position) {

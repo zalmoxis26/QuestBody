@@ -22,6 +22,9 @@ class GameMissionTest extends TestCase
         ])->assertOk();
         $this->putJson('/juego/avatar', ['base_key' => 'athlete', 'skin_key' => 'light', 'shirt_key' => 'lime'])->assertOk();
 
+        // Keep the same strength fixture across the midnight and correction cases.
+        $this->putJson('/juego/rutina', ['week' => array_fill(0, 7, ['pendulum_squat', 'chest_press', 'seated_row'])])->assertOk();
+
         return $user->player()->firstOrFail();
     }
 

@@ -23,18 +23,19 @@ class GameTrainingTest extends TestCase
         return $user;
     }
 
-    public function test_routine_is_editable_private_and_does_not_change_daily_missions(): void
+    public function test_routine_is_private_and_syncs_todays_available_missions(): void
     {
         $this->seed(GameContentSeeder::class);
         $this->getJson('/juego/rutina')->assertUnauthorized();
         $this->putJson('/juego/rutina', [])->assertUnauthorized();
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
         $owner = $this->createCharacter();
         $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(7, 'week')->assertJsonCount(33, 'catalog');
-        $missions = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions');
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(3, 'missions');
         $week = [['walking'], [], [], ['seated_row'], [], [], []];
         $this->putJson('/juego/rutina', ['week' => $week])->assertOk()->assertJsonPath('week', $week);
         $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('week', $week);
-        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions', $missions);
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(1, 'missions')->assertJsonPath('missions.0.exercise.code', 'walking');
         $this->putJson('/juego/rutina', ['week' => [['walking', 'walking'], [], [], [], [], [], []]])->assertUnprocessable();
         $this->putJson('/juego/rutina', ['week' => [['unknown'], [], [], [], [], [], []]])->assertUnprocessable();
         $this->putJson('/juego/rutina', ['week' => $week, 'player_id' => 999])->assertUnprocessable();
@@ -89,5 +90,61 @@ class GameTrainingTest extends TestCase
         $this->deleteJson('/juego/actividades/'.$id)->assertOk()->assertJsonPath('xp_delta', 0);
         $this->postJson('/juego/actividades', $input)->assertConflict();
         $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(0, 'activities');
+    }
+
+    public function test_daily_plan_respects_local_day_order_rest_and_started_sessions(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-05 07:50:00', 'UTC'));
+        $this->createCharacter();
+        $week = [['leg_press', 'leg_curl', 'hack_squat', 'calf_raise'], [], [], [], [], [], []];
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $today = $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(3, 'missions')
+            ->assertJsonPath('missions.0.exercise.code', 'leg_press')
+            ->assertJsonPath('missions.1.exercise.code', 'leg_curl')
+            ->assertJsonPath('missions.2.exercise.code', 'hack_squat')->json('missions');
+        $mid = $today[0]['id'];
+        $sid = $this->postJson("/juego/misiones/{$mid}/sesion")->assertOk()->json('mission.session.id');
+        $this->postJson("/juego/sesiones/{$sid}/series", [
+            'request_id' => (string) Str::uuid(), 'position' => 1, 'reps' => 10, 'load' => '20', 'unit' => 'kg',
+        ])->assertCreated();
+        $week[0] = ['hammer_curl', 'bench_press', 'walking'];
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(3, 'missions')
+            ->assertJsonPath('missions.0.id', $mid)->assertJsonPath('missions.0.sets_done', 1)
+            ->assertJsonPath('missions.1.exercise.code', 'hammer_curl')
+            ->assertJsonPath('missions.2.exercise.code', 'bench_press');
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-05 08:01:00', 'UTC'));
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(0, 'missions')
+            ->assertJsonPath('local_date', '2027-01-05');
+        $this->assertDatabaseCount('exercise_sets', 1);
+    }
+
+    public function test_minutes_accumulate_once_and_corrections_restore_progress_without_iron_rewards(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $this->createCharacter();
+        $week = array_fill(0, 7, ['walking', 'hip_mobility', 'balance']);
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $id = $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions.0.target_minutes', 20)
+            ->assertJsonPath('missions.1.target_minutes', 10)->assertJsonPath('missions.2.target_minutes', 10)->json('missions.0.id');
+        $session = $this->postJson("/juego/misiones/{$id}/sesion")->assertOk()->json('mission.session.id');
+        $url = "/juego/sesiones/{$session}/series";
+        $input = ['request_id' => (string) Str::uuid(), 'position' => 1, 'minutes' => 8];
+        $this->postJson($url, $input + ['reps' => 2])->assertUnprocessable();
+        $this->postJson($url, $input)->assertCreated()->assertJsonPath('progress.total_xp', 0)
+            ->assertJsonPath('mission.minutes_done', 8)->assertJsonPath('unlocks.0', 'En marcha');
+        $last = ['request_id' => (string) Str::uuid(), 'position' => 2, 'minutes' => 12];
+        $set = $this->postJson($url, $last)->assertCreated()->assertJsonPath('xp_delta', 60)
+            ->assertJsonPath('progress.total_xp', 60)->assertJsonPath('progress.strength', 0)
+            ->assertJsonPath('progress.resistance', 2)->json('set.id');
+        $this->postJson($url, $last)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('xp_delta', 0);
+        $this->assertDatabaseCount('player_achievements', 0);
+        $this->assertDatabaseCount('player_items', 0);
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonCount(20, 'badges')
+            ->assertJsonPath('badges.8.current', 20)->assertJsonPath('badges.8.group', 'Movimiento');
+        $this->deleteJson($url.'/'.$set)->assertOk()->assertJsonPath('xp_delta', -60)
+            ->assertJsonPath('progress.cardio_minutes', 8)->assertJsonPath('mission.status', 'in_progress');
+        $this->postJson($url, $last)->assertConflict();
     }
 }

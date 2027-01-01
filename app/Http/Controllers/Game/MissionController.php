@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Game;
 
+use App\Domain\Game\DailyPlan;
 use App\Domain\Game\LocalDay;
 use App\Domain\Game\TrainingProgress;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
 use App\Models\Item;
-use App\Models\MissionTemplate;
 use App\Models\Player;
 use App\Models\PlayerMission;
 use Carbon\CarbonImmutable;
@@ -39,42 +39,21 @@ class MissionController extends Controller
     {
         $this->rejectFields($request);
 
-        $missions = DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request): JsonResponse {
             $player = $this->player($request, true);
             $now = CarbonImmutable::now('UTC');
             $day = LocalDay::at($player->timezone, $now);
             $this->expireMissions($player, $now);
+            $missions = DailyPlan::sync($player, $day);
 
-            $codes = ['iron_legs', 'chest_power', 'back_power'];
-            $templates = MissionTemplate::whereIn('code', $codes)->get()->keyBy('code');
-            abort_unless($templates->count() === count($codes), 503, 'El catálogo inicial aún no está disponible.');
-
-            foreach ($codes as $code) {
-                $template = $templates[$code];
-                $existing = $player->missions()->whereDate('local_date', $day->date)
-                    ->where('template_id', $template->id)->first();
-                if (! $existing) {
-                    $player->missions()->create([
-                        'template_id' => $template->id,
-                        'exercise_id' => $template->exercise_id,
-                        'local_date' => $day->date,
-                        'timezone' => $player->timezone,
-                        'expires_at' => $day->expiresAt,
-                        'target_sets' => $template->target_sets,
-                        'xp_reward' => $template->xp_reward,
-                        'strength_reward' => $template->strength_reward,
-                        'status' => 'available',
-                    ]);
-                }
-            }
-
-            return $player->missions()->whereDate('local_date', $day->date)->orderBy('id')->get();
+            return response()->json([
+                'server_time' => $now->toIso8601String(),
+                'local_date' => $day->date,
+                'expires_at' => $day->expiresAt->toIso8601String(),
+                'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
+                'progress' => $this->progress($player),
+            ]);
         });
-
-        return response()->json([
-            'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
-            'progress' => $this->progress($this->player($request)),
-        ]);
     }
 
     public function session(Request $request, int $mission): JsonResponse
@@ -109,9 +88,10 @@ class MissionController extends Controller
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
             'position' => ['required', 'integer', 'min:1', 'max:65535'],
-            'reps' => ['required', 'integer', 'min:1', 'max:10000'],
-            'load' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-            'unit' => ['required', 'in:kg,lb'],
+            'minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
+            'reps' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'load' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'unit' => ['sometimes', 'in:kg,lb'],
         ]);
         abort_if(array_diff(array_keys($request->all()), array_keys($data)) !== [], 422, 'Campos no permitidos.');
 
@@ -121,7 +101,17 @@ class MissionController extends Controller
                 ->lockForUpdate()->firstOrFail();
             $workout = $mission->session()->firstOrFail();
             $now = CarbonImmutable::now('UTC');
-            $load = number_format((float) $data['load'], 2, '.', '');
+            $timed = $mission->target_minutes !== null;
+            abort_unless($timed
+                ? isset($data['minutes']) && ! array_intersect(['reps', 'load', 'unit'], array_keys($data))
+                : ! isset($data['minutes']) && isset($data['reps'], $data['load'], $data['unit']), 422);
+            $values = [
+                'position' => (int) $data['position'],
+                'minutes' => $timed ? (int) $data['minutes'] : null,
+                'reps' => $timed ? null : (int) $data['reps'],
+                'load' => $timed ? null : number_format((float) $data['load'], 2, '.', ''),
+                'unit' => $data['unit'] ?? null,
+            ];
             $this->expireMissions($player, $now);
             $mission->refresh();
             abort_if(DB::table('mission_set_corrections')->where('workout_session_id', $workout->id)
@@ -129,16 +119,14 @@ class MissionController extends Controller
             $existing = $workout->sets()->where('request_id', $data['request_id'])->first();
             if ($existing) {
                 abort_unless(
-                    (int) $existing->position === (int) $data['position']
-                    && (int) $existing->reps === (int) $data['reps']
-                    && $existing->load === $load && $existing->unit === $data['unit'],
+                    $existing->only(array_keys($values)) === $values,
                     409, 'El intento contiene valores distintos.'
                 );
 
                 return response()->json([
                     'replayed' => true,
                     'session_id' => $workout->id,
-                    'set' => $existing->only(['id', 'position', 'reps', 'load', 'unit']),
+                    'set' => $existing->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']),
                     'mission' => $this->summary($mission),
                     'progress' => $this->progress($player),
                     'reward' => null,
@@ -151,19 +139,17 @@ class MissionController extends Controller
             }
 
             $position = $workout->sets()->count() + 1;
-            abort_unless($position === (int) $data['position'] && $position <= $mission->target_sets, 409, 'La posición ya no está disponible.');
-
-            $set = $workout->sets()->create([
-                'position' => $position,
+            abort_unless($position === $values['position'] && ($timed || $position <= $mission->target_sets), 409, 'La posición ya no está disponible.');
+            $set = $workout->sets()->create($values + [
                 'request_id' => $data['request_id'],
-                'reps' => (int) $data['reps'],
-                'load' => $load,
-                'unit' => $data['unit'],
                 'recorded_at' => $now,
             ]);
 
             $reward = null;
-            if ($position === (int) $mission->target_sets) {
+            $completed = $timed
+                ? $workout->sets()->sum('minutes') >= $mission->target_minutes
+                : $position === (int) $mission->target_sets;
+            if ($completed) {
                 $workout->update(['ended_at' => $now]);
                 $mission->update(['status' => 'completed', 'completed_at' => $now]);
                 $mission->xpTransaction()->create([
@@ -172,34 +158,39 @@ class MissionController extends Controller
                     'awarded_at' => $now,
                 ]);
 
-                $achievement = Achievement::where('code', 'first_iron')->first();
-                abort_unless($achievement, 503, 'El catálogo de recompensas no está disponible.');
-                $earned = $player->achievements()->firstOrCreate(
-                    ['achievement_id' => $achievement->id],
-                    ['player_mission_id' => $mission->id, 'earned_at' => $now],
-                );
-                $item = $player->items()->firstOrCreate(
-                    ['item_id' => $achievement->item_id],
-                    ['acquired_at' => $now],
-                );
                 $reward = [
                     'xp' => (int) $mission->xp_reward,
                     'strength' => (int) $mission->strength_reward,
-                    'achievement' => $earned->wasRecentlyCreated ? $achievement->name : null,
-                    'item' => $item->wasRecentlyCreated ? $achievement->item()->firstOrFail()->name : null,
+                    'achievement' => null, 'item' => null,
                 ];
+                if (! $timed) {
+                    $achievement = Achievement::where('code', 'first_iron')->first();
+                    abort_unless($achievement, 503, 'El catálogo de recompensas no está disponible.');
+                    $earned = $player->achievements()->firstOrCreate(
+                        ['achievement_id' => $achievement->id],
+                        ['player_mission_id' => $mission->id, 'earned_at' => $now],
+                    );
+                    $item = $player->items()->firstOrCreate(
+                        ['item_id' => $achievement->item_id],
+                        ['acquired_at' => $now],
+                    );
+                    $reward['achievement'] = $earned->wasRecentlyCreated ? $achievement->name : null;
+                    $reward['item'] = $item->wasRecentlyCreated ? $achievement->item()->firstOrFail()->name : null;
+                }
             }
 
             $progress = $this->progress($player);
-            TrainingProgress::syncBadges($player, $progress);
-            $delta = TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $position)
-                - TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $position - 1);
+            $unlocks = TrainingProgress::newBadges($player, $progress);
+            if ($reward['achievement'] ?? null) {
+                array_unshift($unlocks, $reward['achievement']);
+            }
 
             return response()->json([
-                'xp_delta' => $delta,
+                'xp_delta' => $reward['xp'] ?? 0,
+                'unlocks' => $unlocks,
                 'replayed' => false,
                 'session_id' => $workout->id,
-                'set' => $set->only(['id', 'position', 'reps', 'load', 'unit']),
+                'set' => $set->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']),
                 'mission' => $this->summary($mission),
                 'progress' => $progress,
                 'reward' => $reward,
@@ -226,7 +217,7 @@ class MissionController extends Controller
             }
             DB::table('mission_set_corrections')->insert([
                 'workout_session_id' => $session, 'set_id' => $record->id, 'request_id' => $record->request_id,
-                'original' => json_encode($record->only(['position', 'reps', 'load', 'unit', 'recorded_at']), JSON_THROW_ON_ERROR),
+                'original' => json_encode($record->only(['position', 'reps', 'load', 'unit', 'minutes', 'recorded_at']), JSON_THROW_ON_ERROR),
                 'deleted_at' => now(),
             ]);
             $position = (int) $record->position;
@@ -239,7 +230,8 @@ class MissionController extends Controller
             $now = CarbonImmutable::now('UTC');
             $this->expireMissions($player, $now);
             $mission->refresh();
-            if ($mission->status === 'completed') {
+            if ($mission->status === 'completed' && ($mission->target_minutes === null
+                || $workout->sets()->sum('minutes') < $mission->target_minutes)) {
                 $mission->xpTransaction()->delete();
                 $expired = $mission->expires_at->lte($now);
                 $mission->update(['status' => $expired ? 'expired' : 'in_progress', 'completed_at' => null]);
@@ -267,7 +259,7 @@ class MissionController extends Controller
         if (! $earned) {
             return;
         }
-        $other = $player->missions()->where('status', 'completed')->orderBy('completed_at')->first();
+        $other = $player->missions()->where('status', 'completed')->whereNull('target_minutes')->orderBy('completed_at')->first();
         if ($other) {
             $earned->forceFill(['player_mission_id' => $other->id])->save();
 
@@ -310,7 +302,7 @@ class MissionController extends Controller
                 if (in_array($mission->status, ['available', 'in_progress'], true) && $mission->expires_at->lte($now)) {
                     $summary['status'] = 'expired';
                 }
-                $summary['xp_earned'] = (int) ($mission->xpTransaction?->xp_delta ?? TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $summary['sets_done']));
+                $summary['xp_earned'] = (int) ($mission->xpTransaction?->xp_delta ?? 0);
 
                 return $summary;
             });
@@ -380,13 +372,15 @@ class MissionController extends Controller
             'local_date' => $mission->local_date->toDateString(),
             'expires_at' => $mission->expires_at->toIso8601String(),
             'target_sets' => (int) $mission->target_sets,
+            'target_minutes' => $mission->target_minutes,
+            'minutes_done' => (int) $sets->sum('minutes'),
             'sets_done' => $sets->count(),
             'xp_reward' => (int) $mission->xp_reward,
             'strength_reward' => (int) $mission->strength_reward,
-            'exercise' => $mission->exercise->only(['code', 'name', 'instructions', 'equipment', 'muscle_group', 'image_key', 'image_alt']),
+            'exercise' => $mission->exercise->only(['code', 'name', 'instructions', 'equipment', 'muscle_group', 'category', 'image_key', 'image_alt']),
             'session' => $session ? [
                 'id' => $session->id,
-                'sets' => $sets->map(fn ($set) => $set->only(['id', 'position', 'reps', 'load', 'unit']))->all(),
+                'sets' => $sets->map(fn ($set) => $set->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']))->all(),
             ] : null,
         ];
     }
