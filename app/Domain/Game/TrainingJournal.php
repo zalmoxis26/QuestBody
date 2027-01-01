@@ -35,6 +35,7 @@ final class TrainingJournal
     {
         $today = $now->setTimezone($player->timezone)->toDateString();
         $runRows = DB::table('training_runs')->where('player_id', $player->id)->orderByDesc('id')->limit(30)->get();
+        $names = DB::table('exercises')->whereIn('code', $runRows->pluck('focus_code')->filter()->unique()->values())->pluck('name', 'code');
         $active = $runRows->firstWhere('ended_at', null)?->id;
         $runs = $days = $records = $milestones = $previous = $awards = [];
         foreach ($runRows as $row) {
@@ -44,7 +45,8 @@ final class TrainingJournal
                 'id' => $row->id, 'date' => $row->local_date,
                 'started_at' => $start->toIso8601String(), 'ended_at' => $end?->toIso8601String(),
                 'seconds' => max(0, ($end ?? $now)->timestamp - $start->timestamp),
-            ] + self::TOTALS;
+                'focus_name' => $names[$row->focus_code] ?? null,
+            ] + WorkoutControl::state($row, $end ?? $now) + self::TOTALS;
         }
         foreach (self::entries($player) as $row) {
             $date = $row->local_date;

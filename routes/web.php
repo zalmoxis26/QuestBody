@@ -13,6 +13,7 @@ Route::inertia('/', 'welcome')->name('home');
 Route::middleware(['auth'])->group(function () {
     Route::get('/juego/panel', [JournalController::class, 'index'])->name('game.panel');
     Route::post('/juego/entrenamientos', [JournalController::class, 'start'])->name('game.run.start');
+    Route::put('/juego/entrenamientos/{run}/control', [JournalController::class, 'controls'])->whereNumber('run')->name('game.run.control');
     Route::post('/juego/entrenamientos/{run}/fin', [JournalController::class, 'finish'])->whereNumber('run')->name('game.run.finish');
     Route::post('/juego/ejercicios', [TrainingController::class, 'createExercise'])->name('game.training.create');
     Route::put('/juego/actividades/{activity}', [TrainingController::class, 'editActivity'])->whereNumber('activity')->name('game.training.edit');
@@ -34,6 +35,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/juego/actividades', [TrainingController::class, 'activity'])->name('game.training.activity');
     Route::get('/juego/hoy', [MissionController::class, 'today'])->name('game.today');
     Route::post('/juego/misiones/hoy', [MissionController::class, 'assign'])->name('game.mission.assign');
+    Route::put('/juego/misiones/hoy/orden', [MissionController::class, 'reorder'])->name('game.mission.order');
     Route::post('/juego/misiones/{mission}/sesion', [MissionController::class, 'session'])->whereNumber('mission')->name('game.mission.session');
     Route::delete('/juego/sesiones/{session}/series/{set}', [MissionController::class, 'removeSet'])->whereNumber(['session', 'set'])->name('game.session.remove');
     Route::post('/juego/sesiones/{session}/series', [MissionController::class, 'record'])->whereNumber('session')->name('game.session.record');

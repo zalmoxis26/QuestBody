@@ -158,6 +158,63 @@ class GameJournalTest extends TestCase
         $this->assertDatabaseCount('game_claims', 2);
     }
 
+    public function test_workout_controls_persist_focus_and_count_only_actual_rest(): void
+    {
+        $owner = $this->createCharacter();
+        $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $url = "/juego/entrenamientos/$run/control";
+        $this->putJson($url, ['action' => 'focus', 'code' => 'bench_press', 'source' => 'extra'])->assertOk();
+        $this->putJson($url, ['action' => 'target', 'seconds' => 60])->assertOk();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.focus_code', 'bench_press')
+            ->assertJsonPath('runs.0.rest_target', 60)->assertJsonPath('runs.0.rest_until', null);
+        $values = ['exercise_code' => 'bench_press', 'request_id' => (string) Str::uuid(), 'reps' => 10, 'load' => 20, 'unit' => 'kg'];
+        $this->postJson('/juego/actividades', $values)->assertCreated()->assertJsonPath('xp_delta', 10);
+        $end = $this->getJson('/juego/panel')->assertOk()->json('runs.0.rest_until');
+        $this->travel(20)->seconds();
+        $this->postJson('/juego/actividades', $values)->assertOk()->assertJsonPath('xp_delta', 0);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.rest_until', $end)->assertJsonPath('runs.0.rest_seconds', 20);
+        $this->putJson($url, ['action' => 'extend'])->assertOk();
+        $this->travel(10)->seconds();
+        $this->putJson($url, ['action' => 'stop'])->assertOk();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.rest_seconds', 30)->assertJsonPath('runs.0.rest_until', null);
+        $this->putJson($url, ['action' => 'rest'])->assertOk();
+        $this->travel(75)->seconds();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.rest_seconds', 90)->assertJsonPath('runs.0.rest_until', null);
+        $this->putJson($url, ['action' => 'target', 'seconds' => 0])->assertOk();
+        $this->activity('bench_press', ['reps' => 8, 'load' => 25, 'unit' => 'kg']);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.rest_seconds', 90)->assertJsonPath('runs.0.rest_until', null);
+        $this->createCharacter();
+        $this->putJson($url, ['action' => 'rest'])->assertNotFound();
+        $this->actingAs($owner)->postJson("/juego/entrenamientos/$run/fin")->assertOk();
+        $this->putJson($url, ['action' => 'rest'])->assertConflict();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.rest_seconds', 90)->assertJsonPath('runs.0.xp', 20);
+    }
+
+    public function test_daily_missions_can_be_reordered_without_reassigning_completed_work(): void
+    {
+        $owner = $this->createCharacter();
+        $response = $this->postJson('/juego/misiones/hoy')->assertOk();
+        $missions = $response->json('missions');
+        $ids = array_column($missions, 'id');
+        $session = $this->postJson("/juego/misiones/{$ids[0]}/sesion")->assertOk()->json('mission.session.id');
+        $this->postJson("/juego/sesiones/$session/series", [
+            'request_id' => (string) Str::uuid(), 'position' => 1, 'reps' => 10, 'load' => 20, 'unit' => 'kg',
+        ])->assertCreated()->assertJsonPath('xp_delta', 0);
+        $order = array_reverse($ids);
+        $input = ['local_date' => $response->json('local_date'), 'ids' => $order];
+        $this->putJson('/juego/misiones/hoy/orden', $input)->assertOk();
+        $reordered = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions');
+        $this->assertSame($order, array_column($reordered, 'id'));
+        $this->assertSame(1, $reordered[2]['sets_done']);
+        $this->assertSame($session, $reordered[2]['session']['id']);
+        $this->assertSame($order, array_column($this->getJson('/juego/hoy')->assertOk()->json('missions'), 'id'));
+        $this->createCharacter();
+        $this->putJson('/juego/misiones/hoy/orden', $input)->assertConflict();
+        $this->actingAs($owner);
+        $this->travel(1)->days();
+        $this->putJson('/juego/misiones/hoy/orden', $input)->assertConflict();
+    }
+
     public function test_private_photos_and_measurements(): void
     {
         $owner = $this->createCharacter();

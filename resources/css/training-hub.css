@@ -182,3 +182,81 @@
     .qh-shortcut { padding:12px; gap:5px; font-size:12px; }
     .qh-dialog { padding:15px; }
 }
+
+/* Sort by dragging the dedicated handle; all other surfaces preserve normal touch scrolling. */
+.qh-sort-list { display:grid; gap:8px; min-width:0; }
+.qh-sort-row { display:flex; gap:7px; align-items:stretch; position:relative; min-width:0; border-radius:15px; }
+.qh-sort-content { flex:1; min-width:0; }
+.qh-sort-tools {
+    flex:0 0 30px; align-self:start; display:grid; gap:3px; justify-items:center;
+    border:1px solid #34394d; border-radius:10px; padding:2px; background:#181c2b;
+}
+.qh-sort-tools button { display:grid; place-items:center; color:#b6a8da; width:26px; border-radius:6px; }
+.qh-sort-tools .qh-grip { height:39px; cursor:grab; touch-action:none; user-select:none; }
+.qh-sort-tools .qh-grip:active { cursor:grabbing; background:#42345e; color:#fff; }
+.qh-sort-arrows { display:grid; grid-template-columns:1fr; gap:2px; }
+.qh-sort-arrows button { height:23px; background:#2a2b40; }
+.qh-sort-tools button:disabled { opacity:.22; }
+.qh-sort-row.qh-dragging { opacity:.56; outline:1px dashed #b5a0ef; }
+.qh-sort-row.qh-drop-before::before,.qh-sort-row.qh-drop-after::after {
+    content:""; position:absolute; left:0; right:0; height:4px; z-index:2; background:var(--qb-accent); border-radius:4px; box-shadow:0 0 10px #b7ed6980; pointer-events:none;
+}
+.qh-sort-row.qh-drop-before::before { top:-6px; }
+.qh-sort-row.qh-drop-after::after { bottom:-6px; }
+.qh-sort-hint { color:var(--qb-muted); font-size:11.5px; margin:9px 0 2px; }
+.qh-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.qb-playing .qh-sort-row .qb-routine-entry { padding:9px; gap:7px; height:100%; }
+.qb-playing .qh-sort-row .qb-routine-entry > div { min-width:0; overflow-wrap:anywhere; }
+.qb-playing .qh-sort-row .qb-quest-card { padding:11px; }
+.qb-playing .qh-sort-row .qb-exercise-toggle { gap:7px; }
+
+/* Equipment filters work together with the existing groups and search. */
+.qh-equipment-filter { display:grid; gap:5px; padding:9px; background:#141827; border:1px solid #32364c; border-radius:11px; }
+.qh-equipment-filter > small { color:var(--qb-muted); font-size:11px; font-weight:650; }
+.qh-equipment-filter button { gap:5px; min-height:32px; padding:5px 8px; }
+.qh-equipment-filter button span { opacity:.68; font-size:10px; }
+.qh-equipment-tag { display:inline-flex; width:fit-content; margin-top:4px; font-size:10px; line-height:1.3; padding:3px 6px; border-radius:5px; background:#30334b; color:#bec8e5; font-weight:650; }
+.qh-equipment-tag[data-equipment="Máquinas"] { color:#a5ddff; background:#20384d; }
+.qh-equipment-tag[data-equipment="Peso libre"] { color:#e5c3ff; background:#412c54; }
+.qh-equipment-tag[data-equipment="Peso corporal"] { color:#b8e9bb; background:#274334; }
+.qh-equipment-tag[data-equipment="Bandas"] { color:#ffd29c; background:#49372b; }
+.qb-playing [data-current-exercise=true] { border-color:#9bc866; box-shadow:0 0 0 1px #b6f27829; }
+.qh-current-tag { display:block; color:var(--qb-accent) !important; font-size:10px !important; font-weight:750; margin-top:4px; }
+.qh-focus-action { color:var(--qb-accent); font-size:12px; font-weight:700; padding:9px 0; text-align:left; }
+.qh-session-controls { display:grid; gap:11px; border-top:1px solid var(--qb-border); padding-top:10px; min-width:0; }
+.qh-current-exercise { display:flex; align-items:center; gap:10px; padding:10px; border-radius:11px; background:#222c2a; border:1px solid #434e44; min-width:0; }
+.qh-current-exercise > svg { color:var(--qb-accent); flex:none; }
+.qh-current-exercise > div { flex:1; min-width:0; display:grid; gap:2px; }
+.qh-current-exercise strong { font-size:14px; overflow-wrap:anywhere; }
+.qh-current-exercise button { display:flex; gap:4px; align-items:center; flex:none; color:#d7efb6; font-size:12px; font-weight:700; padding:8px; border-radius:7px; background:#384737; }
+.qh-rest-title,.qh-rest-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.qh-rest-title span { display:flex; gap:6px; align-items:center; color:#c9cce0; font-size:12px; }
+.qh-rest-title b { color:var(--qb-accent); font-size:12px; }
+.qh-rest-presets { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }
+.qh-rest-presets button { padding:7px 2px; border:1px solid #393e51; border-radius:8px; background:#272b3d; color:#c5cbde; font-size:12px; font-weight:700; min-height:36px; }
+.qh-rest-presets button[aria-pressed=true] { border-color:#a8dc75; color:#d8ffb4; background:#344633; }
+.qh-rest-actions div { flex:1; }
+.qh-rest-actions strong { font-size:20px; color:var(--qb-accent); font-variant-numeric:tabular-nums; }
+.qh-rest-actions button:not(.qh-btn) { padding:9px; border-radius:8px; background:#333a42; font-weight:700; }
+.qh-countdown { width:min(450px,calc(100% - 20px)); white-space:normal; gap:6px; padding:7px; background:#202a2b; }
+.qh-countdown[data-resting=true] { background:#25372a; }
+.qh-countdown > button { font-size:12px; font-weight:750; flex:none; white-space:nowrap; }
+.qh-countdown .qh-dock-exercise { flex:1; min-width:0; display:flex; gap:8px; text-align:left; background:transparent; padding:4px 5px; align-items:center; }
+.qh-dock-exercise svg { flex:none; color:var(--qb-accent); }
+.qh-dock-exercise span { min-width:0; overflow:hidden; display:grid; gap:2px; }
+.qh-dock-exercise small { font-size:10px; color:#c4d5c4; }
+.qh-dock-exercise strong { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.qh-countdown button:last-child { background:var(--qb-accent); color:#18220c; }
+@media (max-width:420px) {
+    .qh-sort-row { gap:4px; }
+    .qh-sort-tools { flex-basis:26px; }
+    .qh-sort-tools button { width:22px; }
+    .qb-playing .qh-sort-row .qb-quest-toggle { gap:6px; }
+    .qb-playing .qh-sort-row .qb-quest-title h3 { font-size:14px; }
+    .qb-playing .qh-sort-row :is(.qb-exercise-icon,.qb-quest-icon) { width:32px; height:32px; }
+    .qb-playing .qh-sort-row .qb-quest-side .qb-daily-xp { font-size:11px; padding:3px 4px; }
+    .qb-playing .qh-sort-row .qb-quest-side small { font-size:10px; }
+    .qb-playing .qh-sort-row .qb-quest-chevron { width:14px; }
+    .qb-playing .qh-sort-row .qb-exercise-toggle .qb-daily-xp { font-size:11px; }
+    .qh-countdown > button { padding:7px 8px; }
+}

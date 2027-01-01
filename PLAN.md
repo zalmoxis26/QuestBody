@@ -416,6 +416,8 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 
 - [x] Sesiones con cronómetro y resumen, descanso ajustable con aviso sonoro, última carga y repeticiones, edición de series y registro de esfuerzo.
 - [x] Calentamientos en extras, superseries A/B y series descendentes. Biblioteca con 206 ejercicios y variantes, ejercicios privados y plantillas por objetivo para dos a cinco días.
+- [x] Arrastre táctil y con ratón, flechas accesibles para ordenar el día de la rutina, las misiones de Hoy y los extras. El orden de Hoy conserva los registros. Filtros de equipo combinados con los grupos musculares.
+- [x] Ejercicio actual persistente, descanso automático y manual con botones rápidos y acumulación del tiempo descansado en la sesión.
 
 Quedan pendientes las recomendaciones automáticas por equipo, la comparación histórica de cumplimiento frente al plan y los recursos multimedia autorizados.
 

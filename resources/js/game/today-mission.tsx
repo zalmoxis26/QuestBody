@@ -4,7 +4,8 @@ import type { Effort, ProgressChange } from './types';
 import { CalendarDays, CheckCircle2, ChevronDown, Moon, Trash2, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ExerciseIcon, exerciseGroup } from './exercise-picker';
+import ReorderList from './reorder-list';
+import { EquipmentBadge, ExerciseIcon, exerciseGroup } from './exercise-picker';
 import { playGameSound } from './game-sound';
 import { GameError, gameRequest } from './http';
 import type { AvatarAppearance, MissionResponse, MissionReward, MissionSummary, ProgressHandler, SetCorrection, SetInput, SetResponse, TodayResponse, Unit } from './types';
@@ -22,7 +23,8 @@ type CardProps = {
 };
 
 function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove, edited }: CardProps) {
-    const { onSet, refresh: refreshPanel } = useJournal();
+    const { active, selectExercise, controlBusy, refresh: refreshPanel } = useJournal();
+    const current = active?.focus_code === mission.exercise.code && active.focus_source === 'mission';
     const [effort, setEffort] = useState<Effort>({});
     const card = useRef<HTMLElement>(null);
     useEffect(() => {
@@ -59,8 +61,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove,
         try {
             const result = await save(mission, input);
             setPending(null);
-            if (result.replayed) void refreshPanel();
-            else if (!timed) onSet(input.kind);
+            void refreshPanel();
             setReward(result.reward);
             setMinutes('');
         } catch (err) {
@@ -90,13 +91,13 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove,
     }
 
     return (
-        <article ref={card} data-state={mission.status} className={'qb-daily-card qb-quest-card' + (open ? ' qb-quest-open' : '')}>
+        <article ref={card} data-state={mission.status} data-current-exercise={current || undefined} className={'qb-daily-card qb-quest-card' + (open ? ' qb-quest-open' : '')}>
             <button type="button" className="qb-quest-toggle" aria-expanded={open}
                 aria-controls={`quest-${mission.id}`} onClick={toggle}>
                 {complete ? <span className="qb-quest-icon"><CheckCircle2 size={22}/></span> : <ExerciseIcon exercise={mission.exercise}/>}
                 <div className="qb-quest-title">
                     <h3>{mission.title}</h3>
-                    <p>{mission.title !== mission.exercise.name ? mission.exercise.name : exerciseGroup(mission.exercise) + ' · ' + mission.exercise.equipment}</p>
+                    <p>{mission.title !== mission.exercise.name ? mission.exercise.name : exerciseGroup(mission.exercise)}</p><EquipmentBadge exercise={mission.exercise}/>{current && <small className="qh-current-tag">Ejercicio actual</small>}
                 </div>
                 <div className="qb-quest-side">
                     <span className="qb-daily-xp">+{mission.xp_reward} XP</span>
@@ -110,6 +111,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove,
             </div>
             <div id={`quest-${mission.id}`} hidden={!open} className="qb-quest-body">
                 <p className="qb-quest-exercise">{mission.exercise.name} · {mission.exercise.equipment}</p>
+                {active && !current && !complete && !expired && <button className="qh-focus-action" type="button" disabled={controlBusy || busy} onClick={() => selectExercise(mission.exercise.code, 'mission')}>Elegir como ejercicio actual</button>}
                 <details className="qb-daily-guide">
                     <summary>Ver técnica del ejercicio</summary>
                     <p>{mission.exercise.instructions}</p>
@@ -156,6 +158,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove,
 }
 
 export default function TodayMission({ unit, onProgress, onCodes, onPlan, onAppearance, revision }: { unit: Unit; onProgress: ProgressHandler; onCodes: (codes: string[]) => void; onPlan: () => void; onAppearance: (avatar: AvatarAppearance) => void; revision: number }) {
+    const { selectExercise, locate } = useJournal();
     const [missions, setMissions] = useState<MissionSummary[]>([]);
     const [expanded, setExpanded] = useState<number | null>(null);
     const [busy, setBusy] = useState(true);
@@ -203,6 +206,32 @@ export default function TodayMission({ unit, onProgress, onCodes, onPlan, onAppe
         const timeout = window.setTimeout(() => void load(), Math.max(0, renewAt - Date.now()) + 1500);
         return () => window.clearTimeout(timeout);
     }, [renewAt, load, busy, message]);
+
+    const handledLocate = useRef(0);
+    useEffect(() => {
+        if (!locate || locate.source !== 'mission' || handledLocate.current === locate.token || !missions.length) return;
+        const target = missions.find(mission => mission.exercise.code === locate.code);
+        if (!target) return;
+        handledLocate.current = locate.token;
+        setExpanded(target.id);
+        requestAnimationFrame(() => document.getElementById('quest-' + target.id)?.closest('article')?.scrollIntoView({ block: 'start' }));
+    }, [locate, missions]);
+
+    async function reorder(keys: string[]) {
+        if (running.current) return;
+        running.current = true;
+        setBusy(true); setMessage('');
+        const previous = missions;
+        const next = keys.map(key => previous.find(mission => String(mission.id) === key)!);
+        setMissions(next);
+        try {
+            await gameRequest('/juego/misiones/hoy/orden', 'PUT', { local_date: date, ids: keys.map(Number) });
+            playGameSound('save');
+        } catch {
+            setMissions(previous);
+            setMessage('No se confirmó el orden de las misiones. Actualiza para comprobarlo.');
+        } finally { running.current = false; setBusy(false); }
+    }
 
     async function save(mission: MissionSummary, input: SetInput): Promise<SetResponse> {
         if (running.current) throw new Error('Operación en curso');
@@ -256,11 +285,16 @@ export default function TodayMission({ unit, onProgress, onCodes, onPlan, onAppe
                 <Trophy size={38} aria-hidden="true"/>
             </div>}
             {date && !missions.length && !message && !busy && <div className="qb-training-rest"><Moon size={25}/><div><strong>Hoy toca descanso</strong><small>Tu progreso se conserva. Si entrenas, puedes registrar ejercicios extra.</small></div></div>}
-            <div className="qb-daily-list">
-                {missions.map((mission) => <MissionCard key={mission.id} mission={mission} open={expanded === mission.id}
-                    busy={busy} unit={unit} toggle={() => { playGameSound('select'); setExpanded((id) => id === mission.id ? null : mission.id); }}
-                    save={save} refresh={load} remove={remove} edited={result => onProgress(result.progress, result.xp_delta, [], 'edit')}/>)}
-            </div>
+            {missions.length > 1 && <p className="qh-sort-hint">Arrastra el asa para cambiar el orden de hoy.</p>}
+            <ReorderList className="qb-daily-list" entries={missions.map(mission => ({ key: String(mission.id), label: mission.exercise.name }))}
+                disabled={busy} change={keys => void reorder(keys)} render={key => {
+                    const mission = missions.find(item => String(item.id) === key)!;
+                    return <MissionCard mission={mission} open={expanded === mission.id} busy={busy} unit={unit} toggle={() => {
+                        playGameSound('select');
+                        if (expanded !== mission.id) selectExercise(mission.exercise.code, 'mission');
+                        setExpanded(id => id === mission.id ? null : mission.id);
+                    }} save={save} refresh={load} remove={remove} edited={result => onProgress(result.progress, result.xp_delta, [], 'edit')}/>;
+                }}/>
             {!missions.length && busy && <p role="status">Cargando misiones…</p>}
             {message && <div className="qb-alert" role="alert">{message} <button type="button" disabled={busy} onClick={() => void load()}>Actualizar</button></div>}
         </section>

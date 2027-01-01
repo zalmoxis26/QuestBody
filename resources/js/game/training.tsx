@@ -2,9 +2,10 @@ import { EditEntry, EffortFields, effortLabel, PreviousEntry } from './set-tools
 import { RoutinePresets, NewExercise } from './routine-tools';
 import { useJournal } from './journal';
 import type { Effort, Goal } from './types';
-import { ArrowUp, CalendarDays, Check, ChevronDown, Clock, Dumbbell, Footprints, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock, Dumbbell, Footprints, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import ExercisePicker, { exerciseGroup, ExerciseIcon } from './exercise-picker';
+import ReorderList from './reorder-list';
+import ExercisePicker, { EquipmentBadge, exerciseGroup, ExerciseIcon } from './exercise-picker';
 import { playGameSound } from './game-sound';
 import { GameError, gameRequest } from './http';
 import type { ActivityRecord, ProgressHandler, ProgressChange, TrainingExercise, TrainingResponse, Unit } from './types';
@@ -57,7 +58,7 @@ function RecordRow({ entry, busy, remove, edited }: { edited: (result: ProgressC
 export default function Training({ mode, visible, goal, unit, onProgress, onRoutineSaved, dailyCodes }: {
     goal: Goal; mode: 'today' | 'training'; visible: boolean; unit: Unit; onProgress: ProgressHandler; onRoutineSaved: () => void; dailyCodes: string[];
 }) {
-    const { onSet, refresh: refreshPanel } = useJournal();
+    const { active, selectExercise, locate, controlBusy, refresh: refreshPanel } = useJournal();
     const [data, setData] = useState<TrainingResponse | null>(null);
     const [week, setWeek] = useState<string[][]>([]);
     const [todayDraft, setTodayDraft] = useState<string[]>([]);
@@ -141,6 +142,13 @@ export default function Training({ mode, visible, goal, unit, onProgress, onRout
         return date.getUTCDate();
     });
     const todaysLogs = data?.activities.filter((entry) => entry.local_date === data.local_date) ?? [];
+    const handledLocate = useRef(0);
+    useEffect(() => {
+        if (mode !== 'today' || !locate || locate.source !== 'extra' || handledLocate.current === locate.token || !data?.today.includes(locate.code)) return;
+        handledLocate.current = locate.token;
+        setOpened(locate.code);
+        requestAnimationFrame(() => openedEntry.current?.scrollIntoView({ block: 'start' }));
+    }, [locate, mode, data]);
     function updateDay(codes: string[]) {
         setWeek((previous) => previous.map((entry, index) => index === day ? codes : entry));
         setNotice('');
@@ -178,6 +186,7 @@ export default function Training({ mode, visible, goal, unit, onProgress, onRout
             setTodayPicker(false);
             const added = result.today.filter(code => !todayCodes.includes(code));
             if (added.length) setOpened(added[0]);
+            if (added.length && active) selectExercise(added[0], 'extra');
             setNotice(added.length ? (added.length === 1 ? 'Ejercicio agregado' : added.length + ' ejercicios agregados') + ' a Hoy.' : 'Lista de hoy actualizada.');
             playGameSound(added.length ? 'add' : 'save');
         } catch { setError('No pudimos guardar los ejercicios de hoy. Reintenta.'); }
@@ -194,7 +203,7 @@ export default function Training({ mode, visible, goal, unit, onProgress, onRout
             setPending(null);
             onProgress(result.progress, result.xp_delta, result.unlocks, result.replayed ? undefined : 'activity');
             if (result.replayed) { setNotice('Registro confirmado.'); void refreshPanel(); }
-            else if (input.reps) onSet(input.kind);
+            else void refreshPanel();
             try { await fetchTraining(); } catch { setNotice('Actividad guardada. Actualiza para consultar tus registros.'); }
         } catch (err) {
             if (err instanceof GameError && [409, 422].includes(err.status)) setPending(null);
@@ -250,19 +259,24 @@ export default function Training({ mode, visible, goal, unit, onProgress, onRout
                 <button type="button" className="qb-quest-submit qb-picker-save" disabled={busy} onClick={() => void saveToday(todayDraft)}>Confirmar {exerciseCount(todayDraft.length)} <Check size={19}/></button>
             </div>}
             {!todayCodes.length && !todayPicker && <div className="qb-training-rest"><Dumbbell size={23}/><div><strong>¿Entrenaste algo más?</strong><small>Gana 10 XP por serie o 1 XP por minuto, hasta 60 XP por actividad de tiempo.</small></div></div>}
-            <div className="qb-collection-list">{todayCodes.map((code) => {
+            {todayCodes.length > 1 && <p className="qh-sort-hint">Arrastra para ordenar tus extras. Se guardan al soltar.</p>}
+            <ReorderList className="qb-collection-list" entries={todayCodes.map(code => ({ key: code, label: exerciseFor(code)?.name ?? code }))}
+                disabled={busy || !!pending || todayPicker} change={codes => void saveToday(codes)} render={code => {
                 const exercise = exerciseFor(code);
                 if (!exercise) return null;
                 const logs = todaysLogs.filter((entry) => entry.exercise_code === code);
-                return <article ref={opened === code ? openedEntry : undefined} className="qb-exercise-entry" key={code}><button type="button" className="qb-exercise-toggle" aria-expanded={opened === code} onClick={() => { playGameSound('select'); setOpened(opened === code ? null : code); }}>
-                    <ExerciseIcon exercise={exercise}/><span><strong>{exercise.name}</strong><small>{exerciseGroup(exercise)} · {logCount(logs.length)}</small></span><span className="qb-daily-xp">+{logs.reduce((sum, log) => sum + log.xp, 0)} XP</span><ChevronDown size={17}/>
+                const current = active?.focus_code === code && active.focus_source === 'extra';
+                return <article ref={opened === code ? openedEntry : undefined} className="qb-exercise-entry" data-current-exercise={current || undefined}><button type="button" className="qb-exercise-toggle" aria-expanded={opened === code} onClick={() => {
+                    playGameSound('select'); if (opened !== code) selectExercise(code, 'extra'); setOpened(opened === code ? null : code);
+                }}>
+                    <ExerciseIcon exercise={exercise}/><span><strong>{exercise.name}</strong><small>{exerciseGroup(exercise)} · {logCount(logs.length)}</small><EquipmentBadge exercise={exercise}/>{current && <small className="qh-current-tag">Ejercicio actual</small>}</span><span className="qb-daily-xp">+{logs.reduce((sum, log) => sum + log.xp, 0)} XP</span><ChevronDown size={17}/>
                 </button>{opened === code && <div className="qb-exercise-detail">
-                    <p>{exercise.equipment}</p><details><summary>Ver técnica</summary><p>{exercise.instructions}</p></details>
+                    <p>{exercise.equipment}</p>{active && !current && <button className="qh-focus-action" type="button" disabled={controlBusy || busy} onClick={() => selectExercise(code, 'extra')}>Elegir como ejercicio actual</button>}<details><summary>Ver técnica</summary><p>{exercise.instructions}</p></details>
                     {logs.map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}
                     <ActivityForm exercise={exercise} unit={unit} busy={busy} pending={pending} onRecord={record}/>
                     <button type="button" className="qb-text-button" disabled={busy} onClick={() => { if (window.confirm('¿Quitar de la lista de hoy? Los registros guardados se conservan en el historial.')) void saveToday(todayCodes.filter((item) => item !== code)); }}><X size={17}/> Quitar de la lista de hoy</button>
                 </div>}</article>;
-            })}</div>
+            }}/>
             {todaysLogs.some((entry) => !todayCodes.includes(entry.exercise_code)) && <><h4>Otros registros de hoy</h4>{todaysLogs.filter((entry) => !todayCodes.includes(entry.exercise_code)).map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</>}
         </>}
         {data && mode === 'training' && tab === 'week' && <>
@@ -274,21 +288,18 @@ export default function Training({ mode, visible, goal, unit, onProgress, onRout
                 <span>{label}</span><strong>{dates[index]}</strong><span className="qb-week-dots">{Array.from({length: Math.min(3, week[index]?.length ?? 0)}, (_, i) => <i key={i}/>)}</span>
             </button>)}</div>
             <div className="qb-collection-subheading"><h4>{fullDays[day]}{day === data.weekday - 1 ? ' · Hoy' : ''}</h4><button type="button" className="qb-add-exercise" aria-expanded={pickerOpen} onClick={() => { playGameSound('select'); setPickerOpen(!pickerOpen); }} disabled={busy}>{pickerOpen ? <><X size={18}/> Cerrar</> : <><Plus size={18}/> Agregar</>}</button></div>
-            {dayExercises.length > 0 && <p className="qb-collection-caption">Los primeros tres son misiones de 60 XP. Usa ↑ para cambiar el orden. Se conservan las que ya empezaste.</p>}
-            <div className="qb-collection-list">{dayExercises.length ? dayExercises.map((code, index) => {
-                const exercise = exerciseFor(code);
-                const label = exercise?.name ?? code;
-                return <div key={code} className="qb-routine-entry">
-                    {exercise && <ExerciseIcon exercise={exercise}/>}
-                    <div><strong>{label}</strong><small>{index < 3 ? <b>Misión {index + 1}</b> : 'Extra'} · {exercise ? exerciseGroup(exercise) : 'No disponible'}</small></div>
-                    {index > 0 && <button type="button" disabled={busy} aria-label={'Subir ' + label} onClick={() => {
-                        const next = [...dayExercises];
-                        [next[index - 1], next[index]] = [code, next[index - 1]];
-                        playGameSound('select');
-                        updateDay(next);
-                    }}><ArrowUp size={17}/></button>}
-                    <button type="button" aria-label={'Quitar ' + label} onClick={() => { playGameSound('remove'); updateDay(dayExercises.filter((entry) => entry !== code)); }} disabled={busy}><X size={19}/></button></div>;
-            }) : <div className="qb-training-rest"><Footprints size={22}/><div><strong>Día de descanso</strong><small>Agrega ejercicios si quieres cambiar el plan.</small></div></div>}</div>
+            {dayExercises.length > 0 && <p className="qb-collection-caption">Arrastra el asa o usa las flechas. Los primeros tres son misiones de 60 XP. Se conservan las ya iniciadas.</p>}
+            {dayExercises.length ? <ReorderList className="qb-collection-list" entries={dayExercises.map(code => ({ key: code, label: exerciseFor(code)?.name ?? code }))}
+                disabled={busy} change={updateDay} render={code => {
+                    const exercise = exerciseFor(code);
+                    const label = exercise?.name ?? code;
+                    const index = dayExercises.indexOf(code);
+                    return <div className="qb-routine-entry">
+                        {exercise && <ExerciseIcon exercise={exercise}/>}
+                        <div><strong>{label}</strong><small>{index < 3 ? <b>Misión {index + 1}</b> : 'Extra'} · {exercise ? exerciseGroup(exercise) : 'No disponible'}</small>{exercise && <EquipmentBadge exercise={exercise}/>}</div>
+                        <button type="button" aria-label={'Quitar ' + label} onClick={() => { playGameSound('remove'); updateDay(dayExercises.filter(entry => entry !== code)); }} disabled={busy}><X size={19}/></button>
+                    </div>;
+                }}/> : <div className="qb-training-rest"><Footprints size={22}/><div><strong>Día de descanso</strong><small>Agrega ejercicios si quieres cambiar el plan.</small></div></div>}
             {pickerOpen && <div ref={picker} className="qb-picker-panel"><div className="qb-picker-title"><h4>Ejercicios para {fullDays[day]}</h4><button type="button" onClick={() => { playGameSound('select'); setPickerOpen(false); }} aria-label="Cerrar selección"><Check size={20}/></button></div>
                 <ExercisePicker catalog={data.catalog} selected={dayExercises} max={10} disabled={busy} onToggle={(code) => updateDay(toggleCode(dayExercises, code))}/></div>}
             <div className={'qb-training-actions' + (dirty ? ' qb-dirty' : '')}><button type="button" className="qb-secondary" onClick={() => { playGameSound('select'); setWeek(data.default_week.map((entry) => [...entry])); setNotice(''); }} disabled={busy}>Plan inicial</button>

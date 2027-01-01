@@ -6,6 +6,7 @@ use App\Domain\Game\DailyPlan;
 use App\Domain\Game\LocalDay;
 use App\Domain\Game\LogEntry;
 use App\Domain\Game\TrainingProgress;
+use App\Domain\Game\WorkoutControl;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
 use App\Models\Item;
@@ -31,7 +32,7 @@ class MissionController extends Controller
             'avatar' => $player->avatar()->with('wristItem')->firstOrFail()->appearance(),
             'local_date' => $day->date,
             'expires_at' => $day->expiresAt->toIso8601String(),
-            'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
+            'missions' => $missions->sortBy(fn ($mission) => $mission->daily_order ?? 255)->values()->map(fn ($mission) => $this->summary($mission))->all(),
             'progress' => $this->progress($player),
         ]);
     }
@@ -51,9 +52,32 @@ class MissionController extends Controller
                 'server_time' => $now->toIso8601String(),
                 'local_date' => $day->date,
                 'expires_at' => $day->expiresAt->toIso8601String(),
-                'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
+                'missions' => $missions->sortBy(fn ($mission) => $mission->daily_order ?? 255)->values()->map(fn ($mission) => $this->summary($mission))->all(),
                 'progress' => $this->progress($player),
             ]);
+        });
+    }
+
+    public function reorder(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'local_date' => ['required', 'date_format:Y-m-d'],
+            'ids' => ['required', 'array', 'list', 'min:1', 'max:3'],
+            'ids.*' => ['required', 'integer', 'distinct'],
+        ]);
+
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            $day = LocalDay::at($player->timezone);
+            abort_unless($day->date === $data['local_date'], 409);
+            $ids = array_map('intval', $data['ids']);
+            $missions = $player->missions()->whereDate('local_date', $day->date)->lockForUpdate()->get()->keyBy('id');
+            abort_unless(count($ids) === $missions->count() && ! array_diff($ids, $missions->keys()->all()), 409);
+            foreach ($ids as $index => $id) {
+                $missions[$id]->forceFill(['daily_order' => $index])->save();
+            }
+
+            return response()->json(['ids' => $ids]);
         });
     }
 
@@ -133,6 +157,7 @@ class MissionController extends Controller
                 'training_run_id' => LogEntry::activeRun($player),
             ]);
 
+            WorkoutControl::recorded($player, $mission->exercise, 'mission', $values['kind'], $now);
             $reward = null;
             $completed = $timed
                 ? $workout->sets()->sum('minutes') >= $mission->target_minutes

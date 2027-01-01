@@ -7,6 +7,7 @@ use App\Domain\Game\LocalDay;
 use App\Domain\Game\LogEntry;
 use Illuminate\Support\Str;
 use App\Domain\Game\TrainingProgress;
+use App\Domain\Game\WorkoutControl;
 use App\Http\Controllers\Controller;
 use App\Models\Exercise;
 use App\Models\Player;
@@ -186,6 +187,7 @@ class TrainingController extends Controller
                 'training_run_id' => LogEntry::activeRun($player),
                 'recorded_at' => $now,
             ]);
+            WorkoutControl::recorded($player, $exercise, 'extra', $values['kind'], $now);
             DB::table('player_daily_exercises')->insertOrIgnore([
                 'player_id' => $player->id, 'local_date' => $date, 'exercise_id' => $exercise->id,
             ]);

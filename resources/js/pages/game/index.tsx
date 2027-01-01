@@ -194,7 +194,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             </nav>
                             <ProgressHud progress={progress} notice={xpNotice}/>
                             {journal.error && <div role="alert" className="qb-alert">No pudimos sincronizar el panel. <button type="button" onClick={() => void journal.refresh()}>Actualizar</button></div>}
-                            <WorkoutBar visible={activeTab === 'today' || activeTab === 'training'}/>
+                            <WorkoutBar visible={activeTab === 'today' || activeTab === 'training'} onLocate={() => switchTab('today')}/>
                             <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onCodes={setDailyCodes} onPlan={() => switchTab('training')} /></div>
                             <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training goal={profile?.goal ?? 'fuerza'} mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
                             {activeTab === 'today' && journal.report && <button className="qh-shortcut" type="button" onClick={() => { setPage('Retos'); switchTab('progress'); }}>

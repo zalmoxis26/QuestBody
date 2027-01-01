@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Game;
 use App\Domain\Game\Adventure;
 use App\Domain\Game\LogEntry;
 use App\Domain\Game\TrainingJournal;
+use App\Domain\Game\WorkoutControl;
 use App\Http\Controllers\Controller;
 use App\Models\Player;
 use Carbon\CarbonImmutable;
@@ -67,10 +68,33 @@ final class JournalController extends Controller
         return DB::transaction(function () use ($request, $run) {
             $player = $this->player($request, true);
             $query = DB::table('training_runs')->where('player_id', $player->id)->where('id', $run);
-            abort_unless($query->exists(), 404);
-            $changed = $query->whereNull('ended_at')->update(['ended_at' => CarbonImmutable::now('UTC')]);
+            $record = $query->first();
+            abort_unless($record, 404);
+            $now = CarbonImmutable::now('UTC');
+            $changed = $query->whereNull('ended_at')->update(WorkoutControl::settle($record, $now) + ['ended_at' => $now]);
 
             return response()->json(['id' => $run, 'replayed' => ! $changed]);
+        });
+    }
+
+    public function controls(Request $request, int $run): JsonResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:focus,target,rest,stop,extend'],
+            'code' => ['required_if:action,focus', 'string', 'max:100'],
+            'source' => ['required_if:action,focus', 'in:mission,extra'],
+            'seconds' => ['required_if:action,target', 'integer', 'in:0,30,60,90,120,180'],
+        ]);
+
+        return DB::transaction(function () use ($request, $run, $data) {
+            $player = $this->player($request, true);
+            $record = DB::table('training_runs')->where('player_id', $player->id)->where('id', $run)->first();
+            abort_unless($record, 404);
+            abort_if($record->ended_at, 409);
+            $now = CarbonImmutable::now('UTC');
+            WorkoutControl::apply($player, $record, $data, $now);
+
+            return response()->json(['saved' => true]);
         });
     }
 
