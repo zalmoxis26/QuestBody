@@ -36,6 +36,19 @@ class TrainingController extends Controller
         return $player;
     }
 
+    private function orderedWeek(array $week): array
+    {
+        // Laravel's wildcard validator may reconstruct non-empty days after empty ones.
+        // Preserve ISO weekday indices and serialize as JSON lists, not objects.
+        ksort($week, SORT_NUMERIC);
+
+        return array_values(array_map(function (array $day): array {
+            ksort($day, SORT_NUMERIC);
+
+            return array_values($day);
+        }, $week));
+    }
+
     public function index(Request $request): JsonResponse
     {
         $player = $this->player($request);
@@ -51,7 +64,7 @@ class TrainingController extends Controller
             ->get(['a.id', 'a.local_date', 'a.minutes', 'a.category', 'e.name']);
 
         return response()->json([
-            'week' => $player->weekly_routine ?? $default,
+            'week' => $this->orderedWeek($player->weekly_routine ?? $default),
             'default_week' => $default,
             'weekday' => $now->isoWeekday(),
             'local_date' => $now->toDateString(),
@@ -68,6 +81,7 @@ class TrainingController extends Controller
             'week.*.*' => ['required', 'string', 'max:100', 'exists:exercises,code'],
         ]);
         abort_if(array_diff(array_keys($request->all()), ['week']) !== [], 422, 'Campos no permitidos.');
+        $data['week'] = $this->orderedWeek($data['week']);
         foreach ($data['week'] as $day) {
             if (count($day) !== count(array_unique($day))) {
                 throw ValidationException::withMessages(['week' => 'No repitas un ejercicio en el mismo día.']);
