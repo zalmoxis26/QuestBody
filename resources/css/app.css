@@ -304,3 +304,55 @@
 .qb-quest-day-count { margin-top:12px; color:var(--qb-muted); font-size:12px; }
 @media(max-width:370px) { .qb-quest-toggle { gap:6px; } .qb-quest-icon { width:30px; height:30px; } .qb-quest-title h3 { font-size:13px; } .qb-quest-side small { font-size:10px; } }
 @media(prefers-reduced-motion:reduce) { .qb-quest-chevron { transition:none; } }
+
+/* RPG collection and progression, using the existing portrait and mission colors. */
+.qb-char-wrap { position:absolute; left:-1px; right:-1px; bottom:12px; height:22px; border-radius:5px; background:repeating-linear-gradient(15deg,#6c49c8 0 4px,#ad94ff 5px 7px,#7d59da 8px 12px); box-shadow:0 2px 4px #0006,inset 2px 0 4px #fff3; border:1px solid #ba9cff; }
+.qb-equipped-label { display:flex; align-items:center; gap:6px; color:#93e2b1; font-size:12px; margin:9px 0; }
+.qb-game-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:22px 0 10px; background:#10121e; padding:5px; border-radius:12px; border:1px solid #352e46; }
+.qb-game-tabs button { display:grid; place-items:center; gap:5px; padding:10px 4px; border-radius:8px; color:#a9a4bd; font-size:12px; font-weight:700; cursor:pointer; min-width:0; }
+.qb-game-tabs .qb-game-tab-active { background:#30264a; color:#d9caff; box-shadow:0 0 0 1px #6f58aa inset; }
+.qb-collection { margin-top:19px; }
+.qb-collection-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+.qb-collection-heading h3 { font-size:19px; font-weight:800; }
+.qb-collection-refresh { display:grid; place-items:center; padding:9px; border:1px solid #4b415d; border-radius:9px; color:#c9b6ff; cursor:pointer; }
+.qb-collection-refresh:disabled { opacity:.5; cursor:wait; }
+.qb-collection-caption { color:#b4aec6; font-size:12px; line-height:1.45; }
+.qb-collection-list { display:grid; gap:9px; margin-top:10px; }
+.qb-loot-card { display:grid; grid-template-columns:62px minmax(0,1fr) auto; align-items:center; gap:10px; padding:12px; border:1px solid #373145; background:#141422; border-radius:12px; }
+.qb-loot-owned { border-color:#6c579e; background:linear-gradient(120deg,#241c39,#151624); }
+.qb-loot-art,.qb-medal-art { position:relative; height:62px; border-radius:10px; display:grid; place-items:center; background:radial-gradient(ellipse,#42316b,#201b30 75%); color:#ba99ff; border:1px solid #51406e; }
+.qb-wrap-pair { display:flex; align-items:center; justify-content:center; gap:4px; transform:rotate(-12deg); }
+.qb-wrap-pair i { width:18px; height:36px; border-radius:5px; background:repeating-linear-gradient(18deg,#6542ba 0 5px,#ac90fb 6px 9px,#7959d4 10px 14px); box-shadow:inset 3px 0 5px #fff3,0 4px 6px #0005; border:1px solid #b798ff; }
+.qb-wrap-pair i:last-child { transform:translateY(6px) rotate(12deg); }
+.qb-loot-card:not(.qb-loot-owned):not(.qb-medal-unlocked) .qb-loot-art,.qb-loot-card:not(.qb-medal-unlocked) .qb-medal-art { filter:saturate(.35); }
+.qb-loot-lock { position:absolute; right:3px; bottom:3px; display:grid; place-items:center; padding:4px; background:#10101b; border:1px solid #786a91; border-radius:6px; color:#ece5fc; }
+.qb-loot-info { display:grid; gap:4px; overflow-wrap:anywhere; min-width:0; }
+.qb-loot-info strong { font-size:14px; line-height:1.3; }
+.qb-loot-info small { font-size:11px; color:#b1a9c4; }
+.qb-loot-button { border:1px solid #8e76c5; padding:9px 10px; font-size:12px; font-weight:800; border-radius:8px; color:#e1d4ff; background:#33264e; cursor:pointer; }
+.qb-loot-button:disabled { opacity:.5; cursor:not-allowed; }
+.qb-loot-equipped { display:flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:#91dca8; }
+.qb-rpg-stats { display:grid; gap:7px; margin-top:10px; }
+.qb-rpg-level { display:flex; align-items:center; gap:10px; padding:13px; border-radius:12px; background:linear-gradient(120deg,#332445,#1a1a2a); border:1px solid #6a5191; color:#d4bfff; }
+.qb-rpg-level > div:first-of-type { display:grid; gap:2px; }
+.qb-rpg-level small { font-size:11px; }
+.qb-rpg-level strong { font-size:28px; line-height:1; }
+.qb-rpg-meter { flex:1; min-width:0; display:grid; gap:5px; font-size:12px; text-align:right; }
+.qb-rpg-meter progress { width:100%; height:8px; accent-color:#b29bf7; }
+.qb-rpg-stat { display:flex; align-items:center; gap:9px; background:#171727; border:1px solid #373145; border-radius:9px; padding:10px 12px; font-size:13px; }
+.qb-rpg-stat svg { color:#b69cf7; }
+.qb-rpg-stat strong { margin-left:auto; color:#e6d9ff; }
+.qb-collection-subheading { display:flex; align-items:center; justify-content:space-between; margin-top:19px; gap:10px; }
+.qb-collection-subheading h4 { font-size:15px; font-weight:800; } .qb-collection-subheading span {font-size:12px;color:#b6aacd;}
+.qb-medal-unlocked { border-color:#896d39; background:linear-gradient(120deg,#2d261b,#171622); }
+.qb-medal-unlocked .qb-medal-art { color:#ffd88c; border-color:#9b7940; background:radial-gradient(ellipse,#644529,#2a211b 76%); }
+.qb-history-card { background:#161622; border:1px solid #373145; padding:10px; border-radius:10px; }
+.qb-history-card summary { display:flex; gap:8px; justify-content:space-between; align-items:center; cursor:pointer; list-style:none; }
+.qb-history-card summary::after { content:'+'; color:#c0a8fc; font-size:17px; }
+.qb-history-card[open] summary::after { content:'−'; }
+.qb-history-card summary > div { flex:1; min-width:0; display:grid; gap:4px; }
+.qb-history-card summary strong { font-size:13px; }
+.qb-history-card summary small { font-size:11px; color:#aba3bc; }
+.qb-history-card summary > span { font-size:11px; color:#cbb4ff; text-align:right; }
+.qb-history-card .qb-quest-set,.qb-history-card > p { margin-top:7px; }
+@media(max-width:365px) { .qb-loot-card { grid-template-columns:48px minmax(0,1fr); } .qb-loot-art,.qb-medal-art {height:48px;} .qb-loot-button {grid-column:1 / -1;} }

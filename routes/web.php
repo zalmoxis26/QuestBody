@@ -13,6 +13,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', GameController::class)->name('dashboard');
     Route::put('/juego/perfil', [ProfileController::class, 'update'])->name('game.profile.update');
     Route::put('/juego/avatar', [AvatarController::class, 'update'])->name('game.avatar.update');
+    Route::put('/juego/avatar/munecas', [AvatarController::class, 'equipWrist'])->name('game.avatar.wrist');
+    Route::get('/juego/progreso', [MissionController::class, 'progressPage'])->name('game.progress');
     Route::get('/juego/hoy', [MissionController::class, 'today'])->name('game.today');
     Route::post('/juego/misiones/hoy', [MissionController::class, 'assign'])->name('game.mission.assign');
     Route::post('/juego/misiones/{mission}/sesion', [MissionController::class, 'session'])->whereNumber('mission')->name('game.mission.session');

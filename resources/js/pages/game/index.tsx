@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, Check, Dumbbell, HeartPulse, LogOut, Shield, UserRound, Zap } from 'lucide-react';
+import { ArrowRight, Backpack, Check, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
 import TodayMission from '@/game/today-mission';
+import PlayerCollection from '@/game/player-collection';
 import { GameError, gameRequest } from '@/game/http';
 import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
@@ -22,6 +23,9 @@ function browserTimezone() {
 type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
+    const [activeTab, setActiveTab] = useState<'today' | 'inventory' | 'progress'>('today');
+    const [collectionVersion, setCollectionVersion] = useState(0);
+    const [appearance, setAppearance] = useState(avatar);
     const [editing, setEditing] = useState(step === 'profile');
     const [editingAvatar, setEditingAvatar] = useState(false);
     const showAvatar = !editing && (step === 'avatar' || editingAvatar);
@@ -107,19 +111,26 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             {profile && <button type="button" className="qb-text-button" onClick={() => {setForm(profile); setEditing(false);}}>Cancelar</button>}
                         </form>
                     </> : showAvatar ? (
-                        <AvatarEditor catalog={avatarCatalog} avatar={avatar}
+                        <AvatarEditor catalog={avatarCatalog} avatar={appearance}
                             onSaved={() => router.visit('/jugar', { replace: true, preserveState: false })}
                             onBack={() => { if (avatar) setEditingAvatar(false); else setEditing(true); }} />
                     ) : <>
                         <div className="qb-panel-heading"><Check size={20}/><span>Personaje creado</span></div>
                         <h2>Bienvenido, {profile?.alias}.</h2>
-                        {avatar && <AvatarPortrait catalog={avatarCatalog} selection={avatar} />}
-                        <p className="qb-muted">Tu personaje se guarda en tu cuenta y estará listo para tu primera misión.</p>
+                        {appearance && <AvatarPortrait catalog={avatarCatalog} selection={appearance} />}
+                        {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
                         <div className="qb-character-actions">
                             <button type="button" className="qb-secondary" onClick={() => setEditingAvatar(true)}>Editar avatar</button>
                             <button type="button" className="qb-text-button" onClick={() => setEditing(true)}>Editar perfil</button>
                         </div>
-                        <TodayMission unit={profile?.unit ?? 'kg'} />
+                        <nav className="qb-game-tabs" aria-label="Secciones del juego">
+                            {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
+                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}
+                                    className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
+                            ))}
+                        </nav>
+                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onUpdated={() => setCollectionVersion((value) => value + 1)} /></div>
+                        <PlayerCollection view={activeTab} revision={collectionVersion} onAppearance={setAppearance}/>
                     </>}
                 </section>
             </main>

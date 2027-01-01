@@ -39,3 +39,9 @@ export type TodayResponse = { server_time: string; local_date: string; expires_a
 export type MissionResponse = { mission: MissionSummary };
 
 export type DailyMissionsResponse = { missions: MissionSummary[]; progress: PlayerProgress };
+
+export type InventoryItem = { code: string; name: string; slot: 'wrist'; owned: boolean; equipped: boolean; acquired_at: string | null };
+export type PlayerAchievement = { code: string; name: string; unlocked: boolean; earned_at: string | null; item_name: string };
+export type MissionHistory = MissionSummary & { xp_earned: number };
+export type ProgressResponse = { avatar: AvatarAppearance; progress: PlayerProgress; items: InventoryItem[]; achievements: PlayerAchievement[]; history: MissionHistory[]; completed_missions: number };
+export type EquipmentResponse = { avatar: AvatarAppearance };

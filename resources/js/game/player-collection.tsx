@@ -1,0 +1,136 @@
+import { Backpack, Check, Dumbbell, LockKeyhole, Medal, RefreshCw, Trophy, Zap } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { gameRequest, GameError } from './http';
+import type { AvatarAppearance, EquipmentResponse, InventoryItem, ProgressResponse } from './types';
+
+type Props = {
+    view: 'today' | 'inventory' | 'progress';
+    revision: number;
+    onAppearance: (avatar: AvatarAppearance) => void;
+};
+
+const statuses = { available: 'Disponible', in_progress: 'En curso', completed: 'Completada', expired: 'Vencida' };
+
+function localDate(date: string) {
+    return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+}
+
+export default function PlayerCollection({ view, revision, onAppearance }: Props) {
+    const [data, setData] = useState<ProgressResponse | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
+    const running = useRef(false);
+    const refresh = useCallback(async () => {
+        if (running.current) return;
+        running.current = true;
+        setBusy(true);
+        setError('');
+        try {
+            const result = await gameRequest<ProgressResponse>('/juego/progreso');
+            setData(result);
+            onAppearance(result.avatar);
+        } catch {
+            setError('No pudimos cargar tus recompensas. Reintenta.');
+        } finally {
+            running.current = false;
+            setBusy(false);
+        }
+    }, [onAppearance]);
+
+    useEffect(() => {
+        if (view === 'today') return;
+        void refresh();
+        const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
+        document.addEventListener('visibilitychange', visible);
+        return () => document.removeEventListener('visibilitychange', visible);
+    }, [view, revision, refresh]);
+
+    async function toggle(item: InventoryItem) {
+        if (running.current || !item.owned) return;
+        running.current = true;
+        setBusy(true);
+        setError('');
+        setNotice('');
+        try {
+            const result = await gameRequest<EquipmentResponse>('/juego/avatar/munecas', 'PUT', {
+                item_code: item.equipped ? null : item.code,
+            });
+            onAppearance(result.avatar);
+            setData((previous) => previous ? {
+                ...previous, avatar: result.avatar,
+                items: previous.items.map((entry) => ({ ...entry, equipped: entry.code === result.avatar.wrist_item_code && entry.owned })),
+            } : previous);
+            setNotice(item.equipped ? 'Accesorio retirado.' : 'Accesorio equipado.');
+        } catch (err) {
+            setError(err instanceof GameError && err.status === 403
+                ? 'Aún no has desbloqueado este accesorio.'
+                : 'No pudimos confirmar el cambio. Actualiza para comprobar el equipamiento.');
+        } finally {
+            running.current = false;
+            setBusy(false);
+        }
+    }
+
+    if (view === 'today') return null;
+    return (
+        <section className="qb-collection">
+            <div className="qb-collection-heading">
+                <h3>{view === 'inventory' ? 'Tu inventario' : 'Tu progreso'}</h3>
+                <button type="button" className="qb-collection-refresh" aria-label="Actualizar progreso" disabled={busy} onClick={() => void refresh()}><RefreshCw size={18}/></button>
+            </div>
+            {error && <p className="qb-alert" role="alert">{error}</p>}
+            {notice && <p className="qb-equipped-label" role="status">{notice}</p>}
+            {busy && !data && <p role="status" className="qb-muted">Cargando…</p>}
+            {data && view === 'inventory' && <>
+                <p className="qb-collection-caption">{data.items.filter((item) => item.owned).length}/{data.items.length} objetos desbloqueados</p>
+                {!data.items.length && <p className="qb-muted">Todavía no hay accesorios disponibles.</p>}
+                <div className="qb-collection-list">
+                    {data.items.map((item) => (
+                        <article className={'qb-loot-card' + (item.owned ? ' qb-loot-owned' : '')} key={item.code}>
+                            <div className="qb-loot-art" aria-hidden="true">
+                                {item.code === 'violet_wraps' ? <div className="qb-wrap-pair"><i/><i/></div> : <Backpack size={30}/>}
+                                {!item.owned && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}
+                            </div>
+                            <div className="qb-loot-info"><strong>{item.name}</strong><small>Muñecas · Cosmético</small>
+                                {item.equipped ? <span className="qb-loot-equipped"><Check size={13}/> Equipado</span> :
+                                    !item.owned ? <span className="qb-collection-caption">Completa tu primera misión de fuerza</span> : <span className="qb-collection-caption">Disponible</span>}
+                            </div>
+                            <button type="button" className="qb-loot-button" disabled={busy || !item.owned} onClick={() => void toggle(item)}>
+                                {!item.owned ? 'Bloqueado' : item.equipped ? 'Retirar' : 'Equipar'}
+                            </button>
+                        </article>
+                    ))}
+                </div>
+            </>}
+            {data && view === 'progress' && <>
+                <div className="qb-rpg-stats">
+                    <div className="qb-rpg-level"><Zap size={22}/><div><small>Nivel</small><strong>{data.progress.level}</strong></div>
+                        <div className="qb-rpg-meter"><span>{data.progress.level_xp}/{data.progress.next_level_cost} XP</span><progress aria-label="Experiencia del nivel" value={data.progress.level_xp} max={data.progress.next_level_cost}/></div>
+                    </div>
+                    <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza</span><strong>{data.progress.strength}</strong></div>
+                    <div className="qb-rpg-stat"><Zap size={18}/><span>XP total</span><strong>{data.progress.total_xp}</strong></div>
+                    <div className="qb-rpg-stat"><Trophy size={18}/><span>Misiones completadas</span><strong>{data.completed_missions}</strong></div>
+                </div>
+                <div className="qb-collection-subheading"><h4>Medallas</h4><span>{data.achievements.filter((a) => a.unlocked).length}/{data.achievements.length}</span></div>
+                <div className="qb-collection-list">
+                    {data.achievements.map((achievement) => <article key={achievement.code} className={'qb-loot-card qb-medal-card' + (achievement.unlocked ? ' qb-medal-unlocked' : '')}>
+                        <div className="qb-medal-art" aria-hidden="true"><Medal size={33}/>{!achievement.unlocked && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}</div>
+                        <div className="qb-loot-info"><strong>{achievement.name}</strong><small>Premio: {achievement.item_name}</small>
+                            <span className="qb-collection-caption">{achievement.unlocked ? 'Desbloqueada' : 'Completa tu primera misión de fuerza'}</span></div>
+                        {achievement.unlocked && <Check size={19} className="qb-loot-equipped"/>}
+                    </article>)}
+                </div>
+                <div className="qb-collection-subheading"><h4>Historial reciente</h4></div>
+                {!data.history.length && <p className="qb-muted">Aún no tienes misiones registradas.</p>}
+                <div className="qb-collection-list">
+                    {data.history.map((mission) => <details className="qb-history-card" key={mission.id}>
+                        <summary><div><strong>{mission.title}</strong><small>{localDate(mission.local_date)} · {statuses[mission.status]}</small></div>
+                            <span>{mission.sets_done}/{mission.target_sets} series{mission.xp_earned > 0 ? ` · +${mission.xp_earned} XP` : ''}</span></summary>
+                        {!!mission.session?.sets.length ? mission.session.sets.map((set) => <div className="qb-quest-set" key={set.id}><span>Serie {set.position}</span><strong>{set.load} {set.unit} × {set.reps} reps</strong></div>) : <p className="qb-collection-caption">Sin series guardadas.</p>}
+                    </details>)}
+                </div>
+            </>}
+        </section>
+    );
+}

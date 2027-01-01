@@ -4,14 +4,15 @@ import type { CSSProperties, FormEvent } from 'react';
 import { GameError, gameRequest } from './http';
 import type { AvatarAppearance, AvatarCatalog, AvatarColor, AvatarSelection, SavedAvatar } from './types';
 
-export function AvatarPortrait({ catalog, selection }: { catalog: AvatarCatalog; selection: AvatarSelection }) {
+export function AvatarPortrait({ catalog, selection }: { catalog: AvatarCatalog; selection: AvatarSelection & { wrist_item_code?: string | null } }) {
     const skin = catalog.skins.find((option) => option.key === selection.skin_key) ?? catalog.skins[0];
     const shirt = catalog.shirts.find((option) => option.key === selection.shirt_key) ?? catalog.shirts[0];
+    const equipped = selection.wrist_item_code === 'violet_wraps';
     const colors = { '--qb-skin': skin.color, '--qb-shirt': shirt.color } as CSSProperties;
 
     return (
         <div className="qb-character-stage" style={colors} role="img"
-            aria-label={`Vista del atleta, piel ${skin.label.toLowerCase()}, camiseta ${shirt.label.toLowerCase()}`}>
+            aria-label={`Vista del atleta, piel ${skin.label.toLowerCase()}, camiseta ${shirt.label.toLowerCase()}${equipped ? ', vendas violetas equipadas' : ''}`}>
             <div className="qb-character-halo" aria-hidden="true" />
             <div className="qb-character" aria-hidden="true">
                 <div className="qb-char-shadow" />
@@ -19,8 +20,8 @@ export function AvatarPortrait({ catalog, selection }: { catalog: AvatarCatalog;
                 <div className="qb-char-leg qb-char-leg-right" />
                 <div className="qb-char-shoe qb-char-shoe-left" />
                 <div className="qb-char-shoe qb-char-shoe-right" />
-                <div className="qb-char-arm qb-char-arm-left" />
-                <div className="qb-char-arm qb-char-arm-right" />
+                <div className="qb-char-arm qb-char-arm-left">{equipped && <span className="qb-char-wrap"/>}</div>
+                <div className="qb-char-arm qb-char-arm-right">{equipped && <span className="qb-char-wrap"/>}</div>
                 <div className="qb-char-neck" />
                 <div className="qb-char-shirt"><span className="qb-char-emblem">Q</span></div>
                 <div className="qb-char-head">
@@ -107,7 +108,7 @@ export default function AvatarEditor({ catalog, avatar, onSaved, onBack }: {
             <div className="qb-panel-heading"><UserRound size={20}/><span>Tu avatar</span></div>
             <h2>{avatar ? 'Personaliza tu personaje' : 'Crea tu personaje'}</h2>
             <p className="qb-muted">Elige tu apariencia inicial. Podrás cambiarla más adelante.</p>
-            <AvatarPortrait catalog={catalog} selection={selection} />
+            <AvatarPortrait catalog={catalog} selection={{ ...selection, wrist_item_code: avatar?.wrist_item_code ?? null }} />
             <form className="qb-avatar-form" onSubmit={save}>
                 <ColorOptions title="Tono de piel" name="skin_key" options={catalog.skins}
                     value={selection.skin_key} disabled={busy}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Game;
 use App\Domain\Game\LocalDay;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
+use App\Models\Item;
 use App\Models\MissionTemplate;
 use App\Models\Player;
 use App\Models\PlayerMission;
@@ -21,10 +22,12 @@ class MissionController extends Controller
         $player = $this->player($request);
         $now = CarbonImmutable::now('UTC');
         $day = LocalDay::at($player->timezone, $now);
-        $missions = $player->missions()->whereDate('local_date', $day->date)->orderBy('id')->get();
+        $missions = $player->missions()->whereDate('local_date', $day->date)->with(['exercise', 'session.sets'])->orderBy('id')->get();
 
         return response()->json([
             'server_time' => $now->toIso8601String(),
+            'profile' => $player->only(['alias', 'goal', 'timezone', 'unit']),
+            'avatar' => $player->avatar()->with('wristItem')->firstOrFail()->appearance(),
             'local_date' => $day->date,
             'expires_at' => $day->expiresAt->toIso8601String(),
             'missions' => $missions->map(fn ($mission) => $this->summary($mission))->all(),
@@ -193,6 +196,53 @@ class MissionController extends Controller
                 'reward' => $reward,
             ], 201);
         });
+    }
+
+    public function progressPage(Request $request): JsonResponse
+    {
+        $player = $this->player($request);
+        $avatar = $player->avatar()->with('wristItem')->firstOrFail();
+        $owned = $player->items()->get()->keyBy('item_id');
+        $earned = $player->achievements()->get()->keyBy('achievement_id');
+        $now = CarbonImmutable::now('UTC');
+
+        $items = Item::where('slot', 'wrist')->orderBy('id')->get()->map(fn ($item) => [
+            'code' => $item->code,
+            'name' => $item->name,
+            'slot' => $item->slot,
+            'owned' => $owned->has($item->id),
+            'equipped' => $owned->has($item->id) && (int) $avatar->wrist_item_id === (int) $item->id,
+            'acquired_at' => $owned->get($item->id)?->acquired_at?->toIso8601String(),
+        ]);
+
+        $achievements = Achievement::with('item')->orderBy('id')->get()->map(fn ($achievement) => [
+            'code' => $achievement->code,
+            'name' => $achievement->name,
+            'unlocked' => $earned->has($achievement->id),
+            'earned_at' => $earned->get($achievement->id)?->earned_at?->toIso8601String(),
+            'item_name' => $achievement->item->name,
+        ]);
+
+        $history = $player->missions()->with(['exercise', 'session.sets', 'xpTransaction'])
+            ->orderByDesc('local_date')->orderByDesc('id')->limit(15)->get()
+            ->map(function (PlayerMission $mission) use ($now): array {
+                $summary = $this->summary($mission);
+                if (in_array($mission->status, ['available', 'in_progress'], true) && $mission->expires_at->lte($now)) {
+                    $summary['status'] = 'expired';
+                }
+                $summary['xp_earned'] = (int) ($mission->xpTransaction?->xp_delta ?? 0);
+
+                return $summary;
+            });
+
+        return response()->json([
+            'avatar' => $avatar->appearance(),
+            'progress' => $this->progress($player),
+            'items' => $items,
+            'achievements' => $achievements,
+            'history' => $history,
+            'completed_missions' => $player->missions()->where('status', 'completed')->count(),
+        ]);
     }
 
     private function progress(Player $player): array

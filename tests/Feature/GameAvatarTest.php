@@ -6,6 +6,7 @@ use App\Models\Item;
 use App\Models\User;
 use Database\Seeders\GameContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -107,5 +108,63 @@ class GameAvatarTest extends TestCase
         $this->assertDatabaseHas('avatars', ['player_id' => $first->player()->firstOrFail()->id, 'shirt_key' => 'violet']);
         $this->assertDatabaseHas('avatars', ['player_id' => $second->player()->firstOrFail()->id, 'shirt_key' => 'blue']);
         $this->assertDatabaseCount('avatars', 2);
+    }
+
+    public function test_equipment_and_progress_are_persistent_and_private(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $this->getJson('/juego/progreso')->assertUnauthorized();
+        $this->putJson('/juego/avatar/munecas', ['item_code' => null])->assertUnauthorized();
+        $this->player($owner);
+        $this->putJson('/juego/avatar', $this->selection())->assertOk();
+        $this->getJson('/juego/progreso')->assertOk()
+            ->assertJsonPath('progress.total_xp', 0)->assertJsonPath('items.0.owned', false)
+            ->assertJsonPath('achievements.0.unlocked', false)->assertJsonCount(0, 'history');
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'violet_wraps'])->assertForbidden();
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'invalid'])->assertForbidden();
+        $this->putJson('/juego/avatar/munecas', [])->assertUnprocessable();
+        $this->putJson('/juego/avatar/munecas', ['item_code' => null, 'player_id' => $other->id])->assertUnprocessable();
+
+        $mission = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions.0.id');
+        $session = $this->postJson("/juego/misiones/{$mission}/sesion")->assertOk()->json('mission.session.id');
+        foreach ([1, 2, 3] as $position) {
+            $this->postJson("/juego/sesiones/{$session}/series", [
+                'request_id' => (string) Str::uuid(), 'position' => $position, 'reps' => 10,
+                'load' => '30.00', 'unit' => 'kg',
+            ])->assertCreated();
+        }
+
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('progress.total_xp', 60)
+            ->assertJsonPath('completed_missions', 1)->assertJsonPath('items.0.owned', true)
+            ->assertJsonPath('items.0.equipped', false)->assertJsonPath('achievements.0.unlocked', true)
+            ->assertJsonFragment(['id' => $mission, 'xp_earned' => 60]);
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'violet_wraps'])->assertOk()
+            ->assertJsonPath('avatar.wrist_item_code', 'violet_wraps');
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'violet_wraps'])->assertOk();
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('items.0.equipped', true);
+        $this->get('/jugar')->assertInertia(fn (Assert $page) => $page->where('avatar.wrist_item_code', 'violet_wraps'));
+        $this->putJson('/juego/avatar', array_replace($this->selection(), ['shirt_key' => 'red']))->assertOk()
+            ->assertJsonPath('avatar.wrist_item_code', 'violet_wraps');
+
+        $this->player($other, 'Other');
+        $this->putJson('/juego/avatar', $this->selection())->assertOk();
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('progress.total_xp', 0)
+            ->assertJsonPath('items.0.owned', false)->assertJsonPath('achievements.0.unlocked', false)
+            ->assertJsonCount(0, 'history');
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'violet_wraps'])->assertForbidden();
+
+        $this->actingAs($owner);
+        $this->putJson('/juego/avatar/munecas', ['item_code' => null])->assertOk()
+            ->assertJsonPath('avatar.wrist_item_code', null);
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('items.0.owned', true)
+            ->assertJsonPath('items.0.equipped', false)->assertJsonPath('progress.total_xp', 60);
+        $this->putJson('/juego/avatar/munecas', ['item_code' => 'violet_wraps'])->assertOk();
+        $this->assertDatabaseCount('player_items', 1);
+        $this->assertDatabaseCount('player_achievements', 1);
+        $this->assertDatabaseCount('xp_transactions', 1);
+        $this->assertDatabaseCount('exercise_sets', 3);
     }
 }
