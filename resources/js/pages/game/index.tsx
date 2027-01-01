@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, Backpack, CalendarDays, Check, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
+import { ArrowRight, Backpack, CalendarDays, Check, ChevronDown, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
@@ -10,8 +10,9 @@ import Training from '@/game/training';
 import ProgressHud, { type XpNotice } from '@/game/progress-hud';
 import { playGameSound } from '@/game/game-sound';
 import { GameError, gameRequest } from '@/game/http';
-import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, PlayerProgress, SavedProfile } from '@/game/types';
+import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, PlayerProgress, ProgressHandler, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
+import '../../../css/game-board.css';
 
 const goals = [
     { key: 'fuerza', label: 'Fuerza', detail: 'Entrenamiento con pesas', icon: Dumbbell },
@@ -36,22 +37,35 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const noticeCounter = useRef(0);
     const [xpNotice, setXpNotice] = useState<XpNotice | null>(null);
     const [missionRevision, setMissionRevision] = useState(0);
-    const updateProgress = useCallback((next: PlayerProgress, delta = 0) => {
+    const [showCharacter, setShowCharacter] = useState(false);
+    const [dailyCodes, setDailyCodes] = useState<string[]>([]);
+    const refreshMissions = useCallback(() => setMissionRevision((value) => value + 1), []);
+    const updateProgress = useCallback<ProgressHandler>((next, delta = 0, unlocks = [], action) => {
         const previous = previousProgress.current;
         previousProgress.current = next;
         setProgress(next);
-        if (delta !== 0) {
-            const levelUp = delta > 0 && previous !== null && next.level > previous.level;
-            setXpNotice({ id: ++noticeCounter.current, delta, levelUp });
-            playGameSound(levelUp ? 'level' : delta > 0 ? 'save' : 'remove');
-            if (levelUp) setCelebration(Date.now());
-            setCollectionVersion((value) => value + 1);
-        }
+        if (!action && !delta) return;
+        const levelUp = delta > 0 && previous !== null && next.level > previous.level;
+        const label = action === 'remove' || delta < 0 ? 'Registro corregido'
+            : action === 'mission' ? '¡Misión completada!' : action === 'set' ? 'Avance guardado' : 'Actividad registrada';
+        const from = previous ? previous.level_xp / previous.next_level_cost * 100 : 0;
+        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, unlocks, from });
+        playGameSound(levelUp ? 'level' : action === 'remove' || delta < 0 ? 'remove'
+            : unlocks.length ? 'medal' : action === 'mission' ? 'mission' : action === 'set' ? 'set' : 'xp');
+        if (levelUp || action === 'mission') setCelebration(Date.now());
+        setCollectionVersion((value) => value + 1);
     }, []);
-    const updateFromHistory = useCallback((next: PlayerProgress, delta = 0) => {
-        updateProgress(next, delta);
-        if (delta !== 0) setMissionRevision((value) => value + 1);
-    }, [updateProgress]);
+    const updateFromHistory = useCallback<ProgressHandler>((next, delta, unlocks, action) => {
+        updateProgress(next, delta, unlocks, action);
+        if (action === 'remove') refreshMissions();
+    }, [updateProgress, refreshMissions]);
+    function switchTab(tab: typeof activeTab) {
+        playGameSound('select');
+        setXpNotice(null);
+        setActiveTab(tab);
+        setShowCharacter(false);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     const [editing, setEditing] = useState(step === 'profile');
     const [editingAvatar, setEditingAvatar] = useState(false);
     const showAvatar = !editing && (step === 'avatar' || editingAvatar);
@@ -86,15 +100,25 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         }
     }
 
+    const playing = !editing && !showAvatar;
+
     return (
-        <div className="qb-shell">
+        <div className={playing ? 'qb-shell qb-playing' : 'qb-shell'}>
             <Head title={editing ? 'Tu perfil' : showAvatar ? 'Tu avatar' : 'Tu partida'} />
             <header className="qb-header">
                 <Link href="/" className="qb-brand"><span className="qb-logo"><Dumbbell size={22}/></span><span>Quest<span className="qb-accent">Body</span></span></Link>
-                <Link href={logout()} as="button" className="qb-text-button"><LogOut size={17}/> Salir</Link>
+                {playing && (
+                    <button type="button" className="qb-profile-trigger" aria-label={showCharacter ? 'Ocultar mi avatar' : 'Mi avatar'}
+                        aria-expanded={showCharacter} aria-controls="qb-character-sheet"
+                        onClick={() => { playGameSound('select'); setShowCharacter(!showCharacter); }}>
+                        {appearance && <span className="qb-headshot" aria-hidden="true"><AvatarPortrait catalog={avatarCatalog} selection={appearance}/></span>}
+                        <span>{showCharacter ? 'Ocultar' : 'Mi avatar'}</span><ChevronDown size={17}/>
+                    </button>
+                )}
+                <Link href={logout()} as="button" className="qb-text-button" aria-label="Salir"><LogOut size={17}/> <span>Salir</span></Link>
             </header>
             <main className="qb-onboarding">
-                <aside className="qb-aside">
+                {!playing && <aside className="qb-aside">
                     <div className="qb-mark"><Shield size={42} strokeWidth={1.4}/></div>
                     <h1>Tu entrenamiento.<br/>Tu evolución.</h1>
                     <p>Completa misiones reales y construye tu personaje a tu ritmo.</p>
@@ -107,7 +131,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             </li>;
                         })}
                     </ol>
-                </aside>
+                </aside>}
                 <section className="qb-panel">
                     {editing ? <>
                         <div className="qb-panel-heading"><UserRound size={20}/><span>Perfil de jugador</span></div>
@@ -141,25 +165,30 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             onSaved={() => router.visit('/jugar', { replace: true, preserveState: false })}
                             onBack={() => { if (avatar) setEditingAvatar(false); else setEditing(true); }} />
                     ) : <>
-                        <div className="qb-panel-heading"><Check size={20}/><span>Personaje creado</span></div>
-                        <h2>Bienvenido, {profile?.alias}.</h2>
-                        {appearance && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
-                            fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
-                        {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
-                        <div className="qb-character-actions">
-                            <button type="button" className="qb-secondary" onClick={() => setEditingAvatar(true)}>Editar avatar</button>
-                            <button type="button" className="qb-text-button" onClick={() => setEditing(true)}>Editar perfil</button>
+                        <aside className={'qb-player' + (showCharacter ? ' qb-show-player' : '')}>
+                            <div id="qb-character-sheet">
+                                <div className="qb-player-desktop"><span className="qb-kicker">Mi personaje</span><h2>{profile?.alias}</h2></div>
+                                {appearance && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
+                                    fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
+                                {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
+                                <div className="qb-character-actions">
+                                    <button type="button" className="qb-secondary" onClick={() => {playGameSound('select'); setEditingAvatar(true);}}>Editar avatar</button>
+                                    <button type="button" className="qb-text-button" onClick={() => {playGameSound('select'); setEditing(true);}}>Editar perfil</button>
+                                </div>
+                            </div>
+                        </aside>
+                        <div className="qb-play-area">
+                            <nav className="qb-game-tabs" aria-label="Secciones del juego">
+                                {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'training', label: 'Entrenar', icon: CalendarDays }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
+                                    <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => switchTab(key)}
+                                        className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
+                                ))}
+                            </nav>
+                            <ProgressHud progress={progress} notice={xpNotice}/>
+                            <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onCodes={setDailyCodes} onPlan={() => switchTab('training')} /></div>
+                            <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
+                            <PlayerCollection view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                         </div>
-                        <nav className="qb-game-tabs" aria-label="Secciones del juego">
-                            {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'training', label: 'Entrenar', icon: CalendarDays }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
-                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => { playGameSound('select'); setActiveTab(key); }}
-                                    className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
-                            ))}
-                        </nav>
-                        <ProgressHud progress={progress} notice={xpNotice}/>
-                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onUpdated={(reward) => { if (reward) setCelebration(Date.now()); }} /></div>
-                        <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress}/></div>
-                        <PlayerCollection view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                     </>}
                 </section>
             </main>

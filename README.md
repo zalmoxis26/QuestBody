@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** fase 2, bloque de rutina y biblioteca en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, validados en CI. Inventario, equipamiento, medallas e historial reciente están implementados, validados en CI. El visor Three.js original provisional está integrado, con retrato 2D de respaldo. Ver [PLAN.md](PLAN.md).
+**Fase 2.** QuestBody conecta el calendario semanal con las misiones diarias. Incluye avatar 3D con respaldo 2D, registro de fuerza y actividades por tiempo, inventario, estadísticas, medallas e historial. Ver [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -61,8 +61,8 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 
 - `PUT /juego/avatar`: JSON autenticado con `base_key`, `skin_key` y `shirt_key` del catálogo servido por Laravel. Devuelve `avatar` (incluido `wrist_item_code`) y `next_step`. Requiere un perfil; campos adicionales o claves desconocidas reciben 422. La edición no otorga ni cambia accesorios.
 
-- `GET /juego/hoy`: devuelve las misiones del día local sin crearlas. `POST /juego/misiones/hoy` asigna tres misiones de forma repetible. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión, sin duplicarla. No reciben campos de jugador, fecha ni recompensa. Al cambiar de día se cierra la misión incompleta y se preservan sus series. La interfaz permite registrar series en cada acordeón. `POST /juego/sesiones/{id}/series` recibe request_id (UUID), position, reps, load y unit; devuelve la misión actualizada, progreso y recompensa si se completó. El UUID evita duplicados. La tercera serie otorga 60 XP, Fuerza +1 y, una sola vez, la medalla Primer hierro y las vendas violetas.
-
+- `GET /juego/hoy` consulta sin crear misiones. `POST /juego/misiones/hoy` sincroniza hasta tres según la fecha local y devuelve el vencimiento incluso en descanso. `POST /juego/misiones/{id}/sesion` abre o recupera la sesión. El servidor determina jugador, fecha y recompensa.
+- `POST /juego/sesiones/{id}/series` recibe `request_id` (UUID), `position` y los datos del registro. Envía `reps`, `load` y `unit` para fuerza o únicamente `minutes` para actividades por tiempo. Repetir la misma solicitud no duplica XP. La primera misión de fuerza completada desbloquea Primer hierro y las vendas violetas.
 - `GET /juego/progreso`: devuelve experiencia, nivel, Fuerza, catálogo de accesorios y medallas con sus desbloqueos, apariencia y las 15 misiones más recientes con series y XP acreditada. Los datos de progreso e inventario se limitan a la cuenta autenticada.
 - `PUT /juego/avatar/munecas`: recibe exclusivamente `item_code` (clave de objeto propio de la ranura wrist o null para retirar). Devuelve la apariencia actualizada; 403 si no posee el objeto, 422 si la petición es inválida y 409 si falta completar el alta. Equipar o retirar no cambia XP ni premios.
 
@@ -70,14 +70,16 @@ La zona se confirma en la interfaz y deja de ser editable cuando existe una misi
 
 ## Rutina semanal y biblioteca
 
-La lista de ejercicios de Hoy es independiente de las tres misiones y se puede editar por grupo muscular con búsqueda. Cada misión diaria completada acredita 60 XP; cada serie extra 10 XP y cada minuto de cardio, movilidad o coordinación 1 XP (máximo 60 por registro). Se puede eliminar una serie o actividad y se recalculan XP y recompensas. Los sonidos se pueden silenciar desde la barra de experiencia. El nivel máximo es 50; el XP total sigue acumulándose.
+En **Entrenar → Rutina semanal**, los tres primeros ejercicios del día se convierten en misiones. Muévelos con ↑ y guarda la semana. Las misiones empezadas conservan su lugar. Si hay menos de tres ejercicios se respeta el plan. Un día vacío es descanso. El resto se puede añadir al registro libre de **Hoy**. La biblioteca permite buscar entre 33 ejercicios.
 
-En Entrenar se puede editar y guardar un calendario de lunes a domingo, dejando días libres. El ejemplo se puede restaurar; la rutina no modifica las tres misiones de Hoy. La biblioteca permite buscar y filtrar 33 ejercicios por categoría y consultar instrucciones y alternativas. Las actividades de cardio, movilidad y coordinación se registran por minutos; cada 10 minutos acumulados suma un punto RPG de su tipo, con XP adicional según la duración. Constancia cuenta días distintos de actividad. Progreso muestra rangos y nuevas medallas, incluyendo creación de avatar.
+Cada misión suma 60 XP al completar 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Los minutos de las misiones cuentan para sus atributos, sin pago doble. Las series extra dan 10 XP y las actividades extra por tiempo dan 1 XP por minuto, hasta 60 XP por registro. El nivel máximo es 50. La XP total sigue acumulándose después. El botón de sonido guarda la preferencia en el dispositivo.
 
-- `GET /juego/rutina`: catálogo, semana guardada y predeterminada, día local, últimos 20 registros de minutos.
+**Progreso** reúne las 21 medallas de Trayectoria, Fuerza, Movimiento, Misiones y Constancia. Al tocar una se ven el requisito y el avance. Las correcciones actualizan XP, atributos y premios que dependen del registro.
+
+- `GET /juego/rutina` devuelve catálogo, semana guardada y predeterminada, día local, lista de extras y últimos 100 registros.
 - `PUT /juego/rutina`: `week`, lista de siete listas de códigos de ejercicios (lunes a domingo), hasta diez por día, sin duplicados en el mismo día.
 - `POST /juego/actividades`: `exercise_code`, `minutes` (1–240), `request_id` UUID. También admite series de fuerza con `reps`, `load` y `unit`; reintentos idénticos no duplican registros. `DELETE /juego/actividades/{id}` elimina un registro. `DELETE /juego/sesiones/{session}/series/{set}` corrige una serie de misión. `PUT /juego/entrenamiento/hoy` guarda los códigos seleccionados para hoy.
-- Las estadísticas y medallas se calculan en servidor; no representan mediciones clínicas. La rotación dinámica, metas aeróbicas con XP, cumplimiento semanal histórico y la evolución visual avanzada quedan pendientes.
+- Las estadísticas y medallas se calculan en servidor; no representan mediciones clínicas. El cumplimiento semanal histórico y la evolución visual avanzada quedan pendientes.
 
 Actualizar Codespace existente sin borrar progreso:
 
@@ -102,7 +104,7 @@ La reversión elimina las tablas en orden inverso de dependencia. `migrate:rollb
 
 ## Avatar 3D
 
-La primera escena usa geometría original procedural con jerarquía de brazos y muñecas, materiales, gimnasio e iluminación. La apariencia y el equipamiento se toman de Laravel, y la celebración se activa solamente después de una recompensa nueva confirmada. El usuario puede girar el personaje arrastrando o con las flechas del teclado, centrarlo o elegir el retrato 2D. Si WebGL no está disponible, se conserva el retrato y las misiones siguen operativas. No hay cambios de esquema. Tras actualizar una copia existente ejecuta `npm ci` y `npm run build`. El modelo GLB definitivo y la verificación móvil física quedan pendientes.
+La primera escena usa geometría original procedural con jerarquía de brazos y muñecas, materiales, gimnasio e iluminación. La apariencia y el equipamiento se toman de Laravel, y la celebración se activa solamente después de una recompensa nueva confirmada. El usuario puede girar el personaje arrastrando o con las flechas del teclado, centrarlo o elegir el retrato 2D. Si WebGL no está disponible, se conserva el retrato y las misiones siguen operativas. El modelo GLB definitivo y la verificación móvil física quedan pendientes.
 
 ## Pruebas
 

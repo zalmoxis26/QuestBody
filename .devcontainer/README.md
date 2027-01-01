@@ -7,4 +7,17 @@
 4. Regístrate para crear tu propia cuenta y prueba el flujo del perfil. Los datos viven en SQLite dentro del Codespace; cerrar sesión no los borra. No compartas el enlace del puerto: es privado a tu cuenta.
 5. Para regresar después, abre **github.com/codespaces** e inicia el mismo Codespace.
 
-Si ya habías creado el Codespace y el puerto quedó vacío, los cambios recientes de arranque requieren recrear ese Codespace desde el enlace; no basta con recargar el navegador. El frontend React se compila con Vite y Laravel sirve los recursos compilados por el mismo puerto 8000. Así el navegador móvil no depende de conectarse a un servidor Vite separado.\n\nEl contenedor usa SQLite para evitar pedir una base MySQL aparte. Laravel y React sí se ejecutan en Codespaces; no es un mock ni una captura. El avatar y las misiones todavía no están implementados y aparecerán como próximos pasos.
+## Actualizar el mismo Codespace
+
+En la terminal del proyecto y en la rama `feat/phase-1-foundation`, actualiza las migraciones, el catálogo y la interfaz. El puerto 8000 sirve los recursos compilados.
+
+```bash
+git pull --ff-only &&
+php artisan config:clear &&
+php artisan migrate &&
+php artisan db:seed --class=GameContentSeeder &&
+npm run build &&
+bash .devcontainer/start.sh
+```
+
+Abre **Ports → 8000** y recarga la página. Mantén el puerto privado. Si falla la carga de ejercicios, revisa `php artisan migrate:status` y los errores recientes en `storage/logs/laravel*.log`. La salida de la terminal del servidor queda en `/tmp/questbody/laravel.log`.
