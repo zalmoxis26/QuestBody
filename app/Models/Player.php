@@ -13,7 +13,7 @@ class Player extends Model
 
     protected function casts(): array
     {
-        return ['weekly_routine' => 'array'];
+        return ['weekly_routine' => 'array', 'game_style' => 'array'];
     }
 
     /** @return BelongsTo<User, $this> */

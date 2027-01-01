@@ -30,7 +30,7 @@ class GameTrainingTest extends TestCase
         $this->putJson('/juego/rutina', [])->assertUnauthorized();
         $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
         $owner = $this->createCharacter();
-        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(7, 'week')->assertJsonCount(33, 'catalog');
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(7, 'week')->assertJsonCount(206, 'catalog');
         $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(3, 'missions');
         $week = [['walking'], [], [], ['seated_row'], [], [], []];
         $this->putJson('/juego/rutina', ['week' => $week])->assertOk()->assertJsonPath('week', $week);

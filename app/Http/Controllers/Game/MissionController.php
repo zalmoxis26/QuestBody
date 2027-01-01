@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\DailyPlan;
 use App\Domain\Game\LocalDay;
+use App\Domain\Game\LogEntry;
 use App\Domain\Game\TrainingProgress;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
@@ -85,15 +86,10 @@ class MissionController extends Controller
 
     public function record(Request $request, int $session): JsonResponse
     {
-        $data = $request->validate([
+        $data = LogEntry::validate($request, [
             'request_id' => ['required', 'uuid'],
             'position' => ['required', 'integer', 'min:1', 'max:65535'],
-            'minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
-            'reps' => ['sometimes', 'integer', 'min:1', 'max:10000'],
-            'load' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-            'unit' => ['sometimes', 'in:kg,lb'],
         ]);
-        abort_if(array_diff(array_keys($request->all()), array_keys($data)) !== [], 422, 'Campos no permitidos.');
 
         return DB::transaction(function () use ($request, $session, $data): JsonResponse {
             $player = $this->player($request, true);
@@ -102,16 +98,7 @@ class MissionController extends Controller
             $workout = $mission->session()->firstOrFail();
             $now = CarbonImmutable::now('UTC');
             $timed = $mission->target_minutes !== null;
-            abort_unless($timed
-                ? isset($data['minutes']) && ! array_intersect(['reps', 'load', 'unit'], array_keys($data))
-                : ! isset($data['minutes']) && isset($data['reps'], $data['load'], $data['unit']), 422);
-            $values = [
-                'position' => (int) $data['position'],
-                'minutes' => $timed ? (int) $data['minutes'] : null,
-                'reps' => $timed ? null : (int) $data['reps'],
-                'load' => $timed ? null : number_format((float) $data['load'], 2, '.', ''),
-                'unit' => $data['unit'] ?? null,
-            ];
+            $values = ['position' => (int) $data['position']] + LogEntry::values($data, $timed, true);
             $this->expireMissions($player, $now);
             $mission->refresh();
             abort_if(DB::table('mission_set_corrections')->where('workout_session_id', $workout->id)
@@ -126,7 +113,7 @@ class MissionController extends Controller
                 return response()->json([
                     'replayed' => true,
                     'session_id' => $workout->id,
-                    'set' => $existing->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']),
+                    'set' => $existing->only(['id', 'position', ...LogEntry::FIELDS]),
                     'mission' => $this->summary($mission),
                     'progress' => $this->progress($player),
                     'reward' => null,
@@ -143,6 +130,7 @@ class MissionController extends Controller
             $set = $workout->sets()->create($values + [
                 'request_id' => $data['request_id'],
                 'recorded_at' => $now,
+                'training_run_id' => LogEntry::activeRun($player),
             ]);
 
             $reward = null;
@@ -190,11 +178,52 @@ class MissionController extends Controller
                 'unlocks' => $unlocks,
                 'replayed' => false,
                 'session_id' => $workout->id,
-                'set' => $set->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']),
+                'set' => $set->only(['id', 'position', ...LogEntry::FIELDS]),
                 'mission' => $this->summary($mission),
                 'progress' => $progress,
                 'reward' => $reward,
             ], 201);
+        });
+    }
+
+    public function editSet(Request $request, int $session, int $set): JsonResponse
+    {
+        $data = LogEntry::validate($request);
+
+        return DB::transaction(function () use ($request, $session, $set, $data): JsonResponse {
+            $player = $this->player($request, true);
+            $mission = $player->missions()->whereHas('session', fn ($q) => $q->whereKey($session))
+                ->lockForUpdate()->firstOrFail();
+            $workout = $mission->session()->firstOrFail();
+            $record = $workout->sets()->findOrFail($set);
+            $timed = $mission->target_minutes !== null;
+            $before = $this->progress($player);
+            $record->update(LogEntry::values($data, $timed, true));
+            $now = CarbonImmutable::now('UTC');
+            $this->expireMissions($player, $now);
+            $mission->refresh();
+            if ($timed) {
+                $done = $workout->sets()->sum('minutes') >= $mission->target_minutes;
+                if ($done && $mission->status === 'in_progress') {
+                    $mission->update(['status' => 'completed', 'completed_at' => $now]);
+                    $workout->update(['ended_at' => $now]);
+                    $mission->xpTransaction()->create([
+                        'xp_delta' => $mission->xp_reward, 'strength_delta' => 0, 'awarded_at' => $now,
+                    ]);
+                } elseif (! $done && $mission->status === 'completed') {
+                    $mission->xpTransaction()->delete();
+                    $expired = $mission->expires_at->lte($now);
+                    $mission->update(['status' => $expired ? 'expired' : 'in_progress', 'completed_at' => null]);
+                    $workout->update(['ended_at' => $expired ? $mission->expires_at : null]);
+                }
+            }
+            $stats = $this->progress($player);
+            TrainingProgress::syncBadges($player, $stats, true);
+
+            return response()->json([
+                'mission' => $this->summary($mission), 'progress' => $stats,
+                'xp_delta' => $stats['total_xp'] - $before['total_xp'],
+            ]);
         });
     }
 
@@ -217,7 +246,7 @@ class MissionController extends Controller
             }
             DB::table('mission_set_corrections')->insert([
                 'workout_session_id' => $session, 'set_id' => $record->id, 'request_id' => $record->request_id,
-                'original' => json_encode($record->only(['position', 'reps', 'load', 'unit', 'minutes', 'recorded_at']), JSON_THROW_ON_ERROR),
+                'original' => json_encode($record->only(['position', ...LogEntry::FIELDS, 'recorded_at', 'training_run_id']), JSON_THROW_ON_ERROR),
                 'deleted_at' => now(),
             ]);
             $position = (int) $record->position;
@@ -380,7 +409,7 @@ class MissionController extends Controller
             'exercise' => $mission->exercise->only(['code', 'name', 'instructions', 'equipment', 'muscle_group', 'category', 'image_key', 'image_alt']),
             'session' => $session ? [
                 'id' => $session->id,
-                'sets' => $sets->map(fn ($set) => $set->only(['id', 'position', 'reps', 'load', 'unit', 'minutes']))->all(),
+                'sets' => $sets->map(fn ($set) => $set->only(['id', 'position', ...LogEntry::FIELDS]))->all(),
             ] : null,
         ];
     }

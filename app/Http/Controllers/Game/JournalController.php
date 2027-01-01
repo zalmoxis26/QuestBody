@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers\Game;
+
+use App\Domain\Game\Adventure;
+use App\Domain\Game\LogEntry;
+use App\Domain\Game\TrainingJournal;
+use App\Http\Controllers\Controller;
+use App\Models\Player;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+
+final class JournalController extends Controller
+{
+    private function player(Request $request, bool $lock = false): Player
+    {
+        $query = $request->user()->player();
+        $player = ($lock ? $query->lockForUpdate() : $query)->first();
+        abort_unless($player && $player->avatar()->exists(), 409);
+
+        return $player;
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $player = $this->player($request);
+        $now = CarbonImmutable::now('UTC');
+        $report = TrainingJournal::report($player, $now);
+        $body = DB::table('physique_entries')->where('player_id', $player->id)->orderByDesc('local_date')
+            ->selectRaw('id, local_date, weight_kg, arm, waist, chest, thigh, calf, CASE WHEN photo IS NULL THEN 0 ELSE 1 END as has_photo')
+            ->get();
+
+        return response()->json($report + [
+            'body' => $body,
+            'adventure' => Adventure::state($player, $report, $now),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function start(Request $request): JsonResponse
+    {
+        $data = $request->validate(['request_id' => ['required', 'uuid']]);
+
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            $now = CarbonImmutable::now('UTC');
+            $old = DB::table('training_runs')->where('player_id', $player->id)
+                ->where('request_id', $data['request_id'])->value('id');
+            $id = $old ?? LogEntry::activeRun($player);
+            if ($id) {
+                return response()->json(['id' => $id, 'replayed' => true]);
+            }
+            $id = DB::table('training_runs')->insertGetId([
+                'player_id' => $player->id, 'request_id' => $data['request_id'],
+                'local_date' => $now->setTimezone($player->timezone)->toDateString(), 'started_at' => $now,
+            ]);
+
+            return response()->json(['id' => $id, 'replayed' => false], 201);
+        });
+    }
+
+    public function finish(Request $request, int $run): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $run) {
+            $player = $this->player($request, true);
+            $query = DB::table('training_runs')->where('player_id', $player->id)->where('id', $run);
+            abort_unless($query->exists(), 404);
+            $changed = $query->whereNull('ended_at')->update(['ended_at' => CarbonImmutable::now('UTC')]);
+
+            return response()->json(['id' => $run, 'replayed' => ! $changed]);
+        });
+    }
+
+    public function body(Request $request): JsonResponse
+    {
+        $player = $this->player($request);
+        $today = CarbonImmutable::now($player->timezone)->toDateString();
+        $rules = ['local_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:'.$today],
+            'photo' => ['sometimes', 'nullable', 'string', 'max:1400000']];
+        foreach (['weight_kg', 'arm', 'waist', 'chest', 'thigh', 'calf'] as $field) {
+            $rules[$field] = ['sometimes', 'nullable', 'numeric', 'between:0.1,999', 'decimal:0,2'];
+        }
+        $data = $request->validate($rules);
+        $date = $data['local_date'];
+        unset($data['local_date']);
+        if (isset($data['photo'])) {
+            $bytes = base64_decode($data['photo'], true);
+            $image = $bytes ? @getimagesizefromstring($bytes) : false;
+            abort_unless($image && $image[2] === IMAGETYPE_JPEG && max($image[0], $image[1]) <= 2000, 422);
+            $data['photo'] = Crypt::encryptString($data['photo']);
+        }
+        abort_unless(array_filter($data), 422);
+        DB::transaction(function () use ($request, $player, $data, $date) {
+            $this->player($request, true);
+            DB::table('physique_entries')->updateOrInsert(['player_id' => $player->id, 'local_date' => $date], $data);
+        });
+
+        return response()->json(['local_date' => $date]);
+    }
+
+    public function photo(Request $request, int $entry): Response
+    {
+        $photo = DB::table('physique_entries')->where('player_id', $this->player($request)->id)
+            ->where('id', $entry)->value('photo');
+        abort_unless($photo, 404);
+
+        return response(base64_decode(Crypt::decryptString($photo)), 200, [
+            'Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function deleteBody(Request $request, int $entry): JsonResponse
+    {
+        abort_unless(DB::table('physique_entries')->where('player_id', $this->player($request)->id)
+            ->where('id', $entry)->delete(), 404);
+
+        return response()->json(['deleted' => true]);
+    }
+
+    public function adventure(Request $request): JsonResponse
+    {
+        $data = $request->validate(['action' => ['required', 'in:claim,buy,equip,unequip'], 'code' => ['required', 'string', 'max:60']]);
+        abort_if(array_diff(array_keys($request->all()), array_keys($data)) !== [], 422);
+
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            $now = CarbonImmutable::now('UTC');
+            $report = TrainingJournal::report($player, $now);
+
+            return response()->json(Adventure::apply($player, $report, $now, $data['action'], $data['code']));
+        });
+    }
+}

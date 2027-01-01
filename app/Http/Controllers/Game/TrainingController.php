@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\DailyPlan;
 use App\Domain\Game\LocalDay;
+use App\Domain\Game\LogEntry;
+use Illuminate\Support\Str;
 use App\Domain\Game\TrainingProgress;
 use App\Http\Controllers\Controller;
 use App\Models\Exercise;
@@ -31,7 +33,7 @@ class TrainingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $player = $this->player($request);
-        $catalog = Exercise::orderBy('category')->orderBy('name')->get([
+        $catalog = Exercise::visibleTo($player)->orderBy('category')->orderBy('name')->get([
             'code', 'name', 'instructions', 'equipment', 'muscle_group', 'category',
             'tips', 'alternative', 'image_key', 'image_alt',
         ]);
@@ -41,7 +43,7 @@ class TrainingController extends Controller
         $history = DB::table('player_activities as a')->join('exercises as e', 'e.id', '=', 'a.exercise_id')
             ->where('a.player_id', $player->id)->whereNull('a.deleted_at')
             ->orderByDesc('a.id')->limit(100)
-            ->get(['a.id', 'a.local_date', 'a.minutes', 'a.reps', 'a.load', 'a.unit', 'a.category', 'e.code as exercise_code', 'e.name'])
+            ->get(['a.id', 'a.kind', 'a.rpe', 'a.rir', 'a.local_date', 'a.minutes', 'a.reps', 'a.load', 'a.unit', 'a.category', 'e.code as exercise_code', 'e.name'])
             ->map(function ($activity) {
                 $activity->xp = TrainingProgress::activityXp($activity->category, (int) $activity->minutes);
 
@@ -61,12 +63,40 @@ class TrainingController extends Controller
         ]);
     }
 
+    public function createExercise(Request $request): JsonResponse
+    {
+        $player = $this->player($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'equipment' => ['required', 'string', 'max:80'],
+            'category' => ['required', 'in:strength,cardio,mobility,agility'],
+            'muscle_group' => ['required', 'string', 'max:70'],
+            'instructions' => ['nullable', 'string', 'max:800'],
+        ]);
+        $code = 'mine-'.Str::uuid();
+        $exercise = new Exercise;
+        $exercise->forceFill([
+            ...$data, 'owner_id' => $player->id, 'code' => $code, 'image_key' => '', 'image_alt' => '',
+            'instructions' => $data['instructions'] ?? 'Ejercicio personalizado.',
+        ])->save();
+
+        return response()->json(['code' => $code], 201);
+    }
+
+    private function visibleCodes(Player $player, array $codes)
+    {
+        $ids = Exercise::visibleTo($player)->whereIn('code', $codes)->pluck('id', 'code');
+        abort_if(array_diff($codes, $ids->keys()->all()), 422);
+
+        return $ids;
+    }
+
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
             'week' => ['required', 'array', 'list', 'size:7'],
             'week.*' => ['present', 'array', 'list', 'max:10'],
-            'week.*.*' => ['required', 'string', 'max:100', 'exists:exercises,code'],
+            'week.*.*' => ['required', 'string', 'max:100'],
         ]);
         abort_if(array_diff(array_keys($request->all()), ['week']) !== [], 422, 'Campos no permitidos.');
         $data['week'] = DailyPlan::orderedWeek($data['week']);
@@ -77,8 +107,19 @@ class TrainingController extends Controller
         }
         DB::transaction(function () use ($request, $data): void {
             $player = $this->player($request, true);
-            $player->forceFill(['weekly_routine' => $data['week']])->save();
+            $this->visibleCodes($player, array_merge(...$data['week']));
             $day = LocalDay::at($player->timezone);
+            if (! DB::table('routine_revisions')->where('player_id', $player->id)->exists()) {
+                DB::table('routine_revisions')->insert([
+                    'player_id' => $player->id, 'local_date' => '1970-01-01',
+                    'active_days' => json_encode(LogEntry::activeDays($player->weekly_routine ?? DailyPlan::DEFAULT_WEEK)),
+                ]);
+            }
+            DB::table('routine_revisions')->updateOrInsert(
+                ['player_id' => $player->id, 'local_date' => $day->date],
+                ['active_days' => json_encode(LogEntry::activeDays($data['week']))],
+            );
+            $player->forceFill(['weekly_routine' => $data['week']])->save();
             if ($player->missions()->whereDate('local_date', $day->date)->exists()) {
                 DailyPlan::sync($player, $day);
             }
@@ -91,7 +132,7 @@ class TrainingController extends Controller
     {
         $data = $request->validate([
             'exercises' => ['present', 'array', 'list', 'max:30'],
-            'exercises.*' => ['required', 'string', 'distinct', 'exists:exercises,code'],
+            'exercises.*' => ['required', 'string', 'distinct'],
         ]);
         abort_if(array_diff(array_keys($request->all()), ['exercises']) !== [], 422, 'Campos no permitidos.');
 
@@ -99,7 +140,7 @@ class TrainingController extends Controller
             $player = $this->player($request, true);
             $date = CarbonImmutable::now($player->timezone)->toDateString();
             $codes = array_values($data['exercises']);
-            $ids = Exercise::whereIn('code', $codes)->pluck('id', 'code');
+            $ids = $this->visibleCodes($player, $codes);
             DB::table('player_daily_exercises')->where('player_id', $player->id)->where('local_date', $date)->delete();
             foreach ($codes as $code) {
                 DB::table('player_daily_exercises')->insert([
@@ -113,37 +154,23 @@ class TrainingController extends Controller
 
     public function activity(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $data = LogEntry::validate($request, [
             'request_id' => ['required', 'uuid'],
-            'exercise_code' => ['required', 'string', 'max:100', 'exists:exercises,code'],
-            'minutes' => ['sometimes', 'integer', 'min:1', 'max:240'],
-            'reps' => ['sometimes', 'integer', 'min:1', 'max:10000'],
-            'load' => ['sometimes', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-            'unit' => ['sometimes', 'in:kg,lb'],
+            'exercise_code' => ['required', 'string', 'max:100'],
         ]);
-        abort_if(array_diff(array_keys($request->all()), array_keys($data)) !== [], 422, 'Campos no permitidos.');
 
         return DB::transaction(function () use ($request, $data): JsonResponse {
             $player = $this->player($request, true);
-            $exercise = Exercise::where('code', $data['exercise_code'])->firstOrFail();
-            $strength = $exercise->category === 'strength';
-            abort_unless($strength || in_array($exercise->category, ['cardio', 'mobility', 'agility'], true), 422);
-            abort_unless($strength
-                ? isset($data['reps'], $data['load'], $data['unit']) && ! isset($data['minutes'])
-                : isset($data['minutes']) && ! isset($data['reps']) && ! isset($data['load']) && ! isset($data['unit']), 422, 'Datos de actividad incorrectos.');
-
-            $minutes = $strength ? 0 : (int) $data['minutes'];
-            $reps = $strength ? (int) $data['reps'] : null;
-            $load = $strength ? number_format((float) $data['load'], 2, '.', '') : null;
-            $unit = $strength ? $data['unit'] : null;
+            $exercise = Exercise::visibleTo($player)->where('code', $data['exercise_code'])->first();
+            abort_unless($exercise && $exercise->code === $data['exercise_code'], 422);
+            $values = LogEntry::values($data, $exercise->category !== 'strength', false);
             $existing = DB::table('player_activities')->where('player_id', $player->id)
                 ->where('request_id', $data['request_id'])->first();
             if ($existing) {
-                abort_unless(! $existing->deleted_at && (int) $existing->exercise_id === (int) $exercise->id
-                    && (int) $existing->minutes === $minutes
-                    && ($existing->reps === null ? null : (int) $existing->reps) === $reps
-                    && ($existing->load === null ? null : number_format((float) $existing->load, 2, '.', '')) === $load
-                    && $existing->unit === $unit, 409, 'El intento ya fue eliminado o contiene valores distintos.');
+                abort_unless(! $existing->deleted_at && (int) $existing->exercise_id === (int) $exercise->id, 409);
+                foreach ($values as $field => $value) {
+                    abort_if(($existing->$field === null) !== ($value === null) || $existing->$field != $value, 409);
+                }
 
                 return response()->json(['replayed' => true, 'xp_delta' => 0, 'progress' => TrainingProgress::stats($player)]);
             }
@@ -155,10 +182,8 @@ class TrainingController extends Controller
                 'request_id' => $data['request_id'],
                 'local_date' => $date,
                 'category' => $exercise->category,
-                'minutes' => $minutes,
-                'reps' => $reps,
-                'load' => $load,
-                'unit' => $unit,
+                ...$values,
+                'training_run_id' => LogEntry::activeRun($player),
                 'recorded_at' => $now,
             ]);
             DB::table('player_daily_exercises')->insertOrIgnore([
@@ -167,7 +192,30 @@ class TrainingController extends Controller
             $stats = TrainingProgress::stats($player);
             $unlocks = TrainingProgress::newBadges($player, $stats);
 
-            return response()->json(['replayed' => false, 'unlocks' => $unlocks, 'xp_delta' => TrainingProgress::activityXp($exercise->category, $minutes), 'progress' => $stats], 201);
+            return response()->json(['replayed' => false, 'unlocks' => $unlocks, 'xp_delta' => TrainingProgress::activityXp($exercise->category, $values['minutes']), 'progress' => $stats], 201);
+        });
+    }
+
+    public function editActivity(Request $request, int $activity): JsonResponse
+    {
+        $data = LogEntry::validate($request);
+
+        return DB::transaction(function () use ($request, $activity, $data): JsonResponse {
+            $player = $this->player($request, true);
+            $query = DB::table('player_activities')->where('player_id', $player->id)
+                ->where('id', $activity)->whereNull('deleted_at');
+            $row = $query->first();
+            abort_unless($row, 404);
+            $values = LogEntry::values($data, $row->category !== 'strength', false);
+            $query->update($values);
+            $stats = TrainingProgress::stats($player);
+            TrainingProgress::syncBadges($player, $stats, true);
+
+            return response()->json([
+                'xp_delta' => TrainingProgress::activityXp($row->category, $values['minutes'])
+                    - TrainingProgress::activityXp($row->category, $row->minutes),
+                'progress' => $stats,
+            ]);
         });
     }
 

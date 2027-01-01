@@ -52,7 +52,7 @@ final class DailyPlan
             return $current;
         }
 
-        $exercises = Exercise::whereIn('code', $next)->get()->keyBy('code');
+        $exercises = Exercise::visibleTo($player)->whereIn('code', $next)->get()->keyBy('code');
         abort_unless($exercises->count() === count($next), 503, 'Faltan ejercicios en el catálogo.');
         if ($available->isNotEmpty()) {
             $player->missions()->whereKey($available->modelKeys())->where('status', 'available')

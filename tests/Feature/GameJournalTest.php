@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\GameContentSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class GameJournalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createCharacter(): User
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->putJson('/juego/perfil', [
+            'alias' => 'Atleta', 'goal' => 'fuerza', 'timezone' => 'America/Tijuana', 'unit' => 'kg',
+        ])->assertOk();
+        $this->putJson('/juego/avatar', ['base_key' => 'athlete', 'skin_key' => 'medium', 'shirt_key' => 'violet'])->assertOk();
+
+        return $user;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(GameContentSeeder::class);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
+    }
+
+    private function activity(string $code, array $values): int
+    {
+        $this->postJson('/juego/actividades', $values + ['exercise_code' => $code, 'request_id' => (string) Str::uuid()])->assertCreated();
+
+        return $this->getJson('/juego/rutina')->assertOk()->json('activities.0.id');
+    }
+
+    public function test_run_records_units_effort_and_corrections(): void
+    {
+        $this->getJson('/juego/panel')->assertUnauthorized();
+        $owner = $this->createCharacter();
+        $input = ['request_id' => (string) Str::uuid()];
+        $run = $this->postJson('/juego/entrenamientos', $input)->assertCreated()->json('id');
+        $this->postJson('/juego/entrenamientos', $input)->assertOk()->assertJsonPath('id', $run);
+        $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('id', $run);
+        $set = ['unit' => 'kg', 'load' => '20.00', 'reps' => 5];
+        $this->activity('bench_press', $set + ['kind' => 'warmup']);
+        $this->activity('bench_press', $set + ['kind' => 'superset_a', 'rpe' => 8, 'rir' => 2]);
+        $id = $this->activity('bench_press', ['unit' => 'lb', 'load' => 100, 'reps' => 1, 'kind' => 'drop']);
+        $this->travel(12)->minutes();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.seconds', 720)
+            ->assertJsonPath('runs.0.volume', 245.36)->assertJsonPath('runs.0.records', 1)
+            ->assertJsonPath('runs.0.sets', 3)->assertJsonCount(2, 'milestones')->assertJsonCount(0, 'previous')
+            ->assertJsonPath('records.0.rm', 45.36)->assertJsonPath('days.0.xp', 30);
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertOk()->assertJsonPath('replayed', false);
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertOk()->assertJsonPath('replayed', true);
+        $this->putJson("/juego/actividades/$id", $set + ['rir' => 11])->assertUnprocessable();
+        $this->putJson("/juego/actividades/$id", $set + ['kind' => 'superset_b'])->assertOk()->assertJsonPath('xp_delta', 0);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('previous.bench_press.reps', 5)
+            ->assertJsonPath('runs.0.volume', 300)->assertJsonPath('runs.0.records', 0);
+        $this->createCharacter();
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertNotFound();
+        $this->putJson("/juego/actividades/$id", $set)->assertNotFound();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonCount(0, 'runs');
+        $this->actingAs($owner)->deleteJson("/juego/actividades/$id")->assertOk();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.volume', 200);
+    }
+
+    public function test_private_exercise_is_usable_only_by_owner(): void
+    {
+        $this->createCharacter();
+        $code = $this->postJson('/juego/ejercicios', [
+            'name' => 'Mi press', 'equipment' => 'Barra', 'muscle_group' => 'Pecho', 'category' => 'strength',
+        ])->assertCreated()->json('code');
+        $week = array_fill(0, 7, [$code]);
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions.0.exercise.code', $code);
+        $this->createCharacter();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonMissing(['code' => $code]);
+        $this->putJson('/juego/rutina', compact('week'))->assertUnprocessable();
+        $this->postJson('/juego/actividades', ['exercise_code' => $code, 'request_id' => (string) Str::uuid(), 'reps' => 5, 'unit' => 'kg', 'load' => 10])->assertUnprocessable();
+    }
+
+    public function test_mission_edit_reverses_and_restores_award_and_frame_once(): void
+    {
+        $this->createCharacter();
+        $this->putJson('/juego/rutina', ['week' => array_fill(0, 7, ['walking'])])->assertOk();
+        $id = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions.0.id');
+        $session = $this->postJson("/juego/misiones/$id/sesion")->assertOk()->json('mission.session.id');
+        $url = "/juego/sesiones/$session/series";
+        $input = ['request_id' => (string) Str::uuid(), 'position' => 1, 'minutes' => 20, 'rpe' => 6];
+        $set = $this->postJson($url, $input)->assertCreated()->assertJsonPath('xp_delta', 60)->json('set.id');
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('xp_delta', 0);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('days.0.xp', 60)->assertJsonPath('adventure.coins', 6);
+        $this->postJson('/juego/aventura', ['action' => 'buy', 'code' => 'nova'])->assertConflict();
+        foreach (['buy','buy','equip'] as $action) {
+            $this->postJson('/juego/aventura', ['action' => $action, 'code' => 'mint'])->assertOk()->assertJsonPath('coins', 0);
+        }
+        $this->putJson("$url/$set", ['minutes' => 15])->assertOk()->assertJsonPath('xp_delta', -60);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.shortfall', 6)->assertJsonPath('adventure.items.6.equipped', false);
+        $this->putJson("$url/$set", ['minutes' => 20])->assertOk()->assertJsonPath('xp_delta', 60);
+        $this->putJson("$url/$set", ['minutes' => 20])->assertOk()->assertJsonPath('xp_delta', 0);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.items.6.equipped', true);
+        $this->assertDatabaseCount('game_claims', 1);
+    }
+
+    public function test_rest_days_and_quest_periods(): void
+    {
+        $this->createCharacter();
+        $this->activity('hip_mobility', ['minutes' => 10]);
+        $input = ['action' => 'claim', 'code' => 'bonus:2027-01-04'];
+        $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
+        $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
+        $this->travel(2)->days();
+        $this->postJson('/juego/aventura', $input)->assertConflict();
+        $this->activity('walking', ['minutes' => 10]);
+        $this->postJson('/juego/aventura', ['action' => 'claim', 'code' => 'weekly:2027-01-04'])
+            ->assertOk()->assertJsonPath('coins', 22)->assertJsonPath('streak', 2);
+        $this->travel(3)->days();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.streak', 0);
+    }
+
+    public function test_private_photos_and_measurements(): void
+    {
+        $owner = $this->createCharacter();
+        $fields = ['local_date' => '2027-01-03', 'weight_kg' => 75.5, 'arm' => 35];
+        $this->putJson('/juego/medidas', $fields + ['photo' => 'invalid'])->assertUnprocessable();
+        $photo = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP7//2Q==';
+        $this->putJson('/juego/medidas', $fields + ['photo' => $photo])->assertOk();
+        $this->putJson('/juego/medidas', ['local_date' => '2027-01-03', 'waist' => 82])->assertOk();
+        $id = $this->getJson('/juego/panel')->assertOk()->assertJsonCount(1, 'body')->assertJsonPath('body.0.has_photo', 1)
+            ->assertJsonMissingPath('body.0.photo')->json('body.0.id');
+        $this->assertDatabaseMissing('physique_entries', ['photo' => $photo]);
+        $this->assertSame(base64_decode($photo), $this->get("/juego/medidas/$id/foto")->assertOk()->getContent());
+        $this->createCharacter();
+        $this->get("/juego/medidas/$id/foto")->assertNotFound();
+        $this->deleteJson("/juego/medidas/$id")->assertNotFound();
+        $this->actingAs($owner)->deleteJson("/juego/medidas/$id")->assertOk();
+    }
+}

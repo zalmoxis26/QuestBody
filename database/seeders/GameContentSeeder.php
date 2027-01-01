@@ -105,6 +105,10 @@ class GameContentSeeder extends Seeder
                 ]);
             }
 
+            foreach (array_chunk(ExerciseLibrary::rows(), 40) as $batch) {
+                Exercise::upsert($batch, ['code'], ['name', 'category', 'equipment', 'muscle_group', 'instructions']);
+            }
+
             $item = Item::updateOrCreate(['code' => 'violet_wraps'], [
                 'name' => 'Vendas violetas',
                 'slot' => 'wrist',

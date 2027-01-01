@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Game\AvatarController;
 use App\Http\Controllers\Game\GameController;
+use App\Http\Controllers\Game\JournalController;
 use App\Http\Controllers\Game\MissionController;
 use App\Http\Controllers\Game\ProfileController;
 use App\Http\Controllers\Game\TrainingController;
@@ -10,6 +11,16 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/juego/panel', [JournalController::class, 'index'])->name('game.panel');
+    Route::post('/juego/entrenamientos', [JournalController::class, 'start'])->name('game.run.start');
+    Route::post('/juego/entrenamientos/{run}/fin', [JournalController::class, 'finish'])->whereNumber('run')->name('game.run.finish');
+    Route::post('/juego/ejercicios', [TrainingController::class, 'createExercise'])->name('game.training.create');
+    Route::put('/juego/actividades/{activity}', [TrainingController::class, 'editActivity'])->whereNumber('activity')->name('game.training.edit');
+    Route::put('/juego/sesiones/{session}/series/{set}', [MissionController::class, 'editSet'])->whereNumber(['session', 'set'])->name('game.session.edit');
+    Route::put('/juego/medidas', [JournalController::class, 'body'])->name('game.body.save');
+    Route::get('/juego/medidas/{entry}/foto', [JournalController::class, 'photo'])->whereNumber('entry')->name('game.body.photo');
+    Route::delete('/juego/medidas/{entry}', [JournalController::class, 'deleteBody'])->whereNumber('entry')->name('game.body.delete');
+    Route::post('/juego/aventura', [JournalController::class, 'adventure'])->name('game.adventure');
     Route::get('/jugar', GameController::class)->name('game');
     Route::get('/dashboard', GameController::class)->name('dashboard');
     Route::put('/juego/perfil', [ProfileController::class, 'update'])->name('game.profile.update');

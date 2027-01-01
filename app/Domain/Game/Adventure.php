@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Domain\Game;
+
+use App\Models\Player;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+final class Adventure
+{
+    private const QUESTS = [
+        'bonus' => ['Especial diario', 'Acumula 5 minutos de movilidad.', 5, 5],
+        'weekly' => ['Semana activa', 'Entrena en dos días distintos.', 2, 15],
+        'monthly' => ['Paso constante', 'Acumula ocho días activos este mes.', 8, 40],
+        'boss' => ['Guardián de hierro', 'Completa seis misiones esta semana para abrir su cofre.', 6, 30],
+        'season' => ['Temporada', 'Completa 12 misiones este trimestre para abrir el cofre de temporada.', 12, 60],
+    ];
+
+    private const SEASONS = ['Aurora', 'Jardín solar', 'Marea alta', 'Noche estelar'];
+
+    // Items affect only the profile, never XP or training targets.
+    private const SHOP = [
+        ['rookie', 'Aprendiz', 'title', 'Común', 0, 1],
+        ['athlete', 'Atleta', 'title', 'Común', 0, 3],
+        ['veteran', 'Veterano', 'title', 'Raro', 0, 5],
+        ['champion', 'Campeón', 'title', 'Raro', 0, 10],
+        ['elite', 'Élite', 'title', 'Épico', 0, 25],
+        ['legend', 'Leyenda', 'title', 'Legendario', 0, 50],
+        ['mint', 'Pulso menta', 'frame', 'Común', 6, 1],
+        ['nova', 'Nebulosa', 'frame', 'Raro', 20, 1],
+        ['ember', 'Fuego astral', 'frame', 'Épico', 45, 1],
+        ['sun', 'Corona solar', 'frame', 'Legendario', 100, 1],
+        ['wanderer', 'Explorador', 'title', 'Raro', 12, 1],
+        ['forge', 'Alma de acero', 'title', 'Épico', 35, 1],
+    ];
+
+    private static function periods(CarbonImmutable $local): array
+    {
+        $week = $local->startOfWeek(CarbonImmutable::MONDAY)->toDateString();
+
+        return [
+            'bonus' => $local->toDateString(), 'weekly' => $week, 'monthly' => $local->format('Y-m'),
+            'boss' => $week, 'season' => $local->year.'-Q'.$local->quarter,
+        ];
+    }
+
+    private static function streak(Player $player, CarbonImmutable $local, array $days): int
+    {
+        if (! $days) {
+            return 0;
+        }
+        $active = array_fill_keys(array_column($days, 'date'), true);
+        $versions = DB::table('routine_revisions')->where('player_id', $player->id)->orderBy('local_date')->get()->all();
+        $default = LogEntry::activeDays($player->weekly_routine ?? DailyPlan::DEFAULT_WEEK);
+        $count = 0;
+        // Skip rest days and give the player until local midnight to train today.
+        for ($day = $local; $day->toDateString() >= $days[0]['date']; $day = $day->subDay()) {
+            $date = $day->toDateString();
+            while ($versions && end($versions)->local_date > $date) {
+                array_pop($versions);
+            }
+            $scheduled = $versions ? json_decode(end($versions)->active_days, true) : $default;
+            if (isset($active[$date])) {
+                $count++;
+            } elseif ($day !== $local && in_array($day->isoWeekday(), $scheduled, true)) {
+                break;
+            }
+        }
+
+        return $count;
+    }
+
+    public static function state(Player $player, array $report, CarbonImmutable $now): array
+    {
+        $local = $now->setTimezone($player->timezone);
+        $periods = self::periods($local);
+        $totals = [];
+        foreach ($report['days'] as $day) {
+            $period = self::periods(CarbonImmutable::parse($day['date'], 'UTC'));
+            foreach (['bonus' => $day['mobility'], 'weekly' => 1, 'monthly' => 1,
+                'boss' => $day['missions'], 'season' => $day['missions']] as $key => $delta) {
+                $id = $key.':'.$period[$key];
+                $totals[$id] = ($totals[$id] ?? 0) + $delta;
+            }
+        }
+        $stats = TrainingProgress::stats($player);
+        $claims = DB::table('game_claims')->where('player_id', $player->id)->orderBy('id')->pluck('coins', 'code');
+        $funds = intdiv($stats['total_xp'], 10);
+        $chests = 0;
+        // Corrections can invalidate a period. Recompute eligibility without issuing another claim.
+        foreach ($claims as $code => $coins) {
+            $key = explode(':', $code)[0];
+            if (isset(self::QUESTS[$key]) && ($totals[$code] ?? 0) >= self::QUESTS[$key][2]) {
+                $funds += $coins;
+                $chests += (int) in_array($key, ['boss', 'season'], true);
+            }
+        }
+        $quests = [];
+        foreach (self::QUESTS as $key => [$name, $description, $target, $reward]) {
+            $code = $key.':'.$periods[$key];
+            $earned = ($totals[$code] ?? 0) >= $target;
+            $end = match ($key) {
+                'bonus' => $local,
+                'weekly', 'boss' => $local->endOfWeek(CarbonImmutable::SUNDAY),
+                'monthly' => $local->endOfMonth(),
+                'season' => $local->endOfQuarter(),
+            };
+            $quests[] = [
+                'code' => $code, 'type' => $key, 'ends' => $end->toDateString(),
+                'name' => $key === 'season' ? self::SEASONS[$local->quarter - 1] : $name,
+                'description' => $description, 'target' => $target, 'reward' => $reward,
+                'current' => min($target, $totals[$code] ?? 0), 'claimed' => $earned && $claims->has($code),
+            ];
+        }
+        // Preserve purchase order. If corrections reduce funds, restore items as the balance recovers.
+        $owned = [];
+        foreach ($claims as $code => $coins) {
+            if ($coins < 0) {
+                $funds += $coins;
+                $owned[$code] = $funds >= 0;
+            }
+        }
+        $items = [];
+        foreach (self::SHOP as [$code, $name, $slot, $rarity, $price, $level]) {
+            $purchased = $claims->has('buy:'.$code);
+            $available = $price ? ($owned['buy:'.$code] ?? false) : $stats['level'] >= $level;
+            $equipped = $available && ($player->game_style[$slot] ?? null) === $code;
+            $items[] = compact('code', 'name', 'slot', 'rarity', 'price', 'level', 'purchased', 'available', 'equipped');
+        }
+
+        $streak = self::streak($player, $local, $report['days']);
+        $secrets = [];
+        foreach ([
+            ['triad', 'Día perfecto', 'Completa tres misiones en un día.', max(array_column($report['days'], 'missions') ?: [0]) >= 3],
+            ['treasure', 'Cazatesoros', 'Abre un cofre semanal o de temporada.', $chests > 0],
+            ['versatile', 'Multiclase', 'Consigue puntos en los cuatro atributos.', min($stats['strength'], $stats['resistance'], $stats['agility'], $stats['flexibility']) > 0],
+        ] as [$code, $name, $criterion, $unlocked]) {
+            $secrets[] = [
+                'code' => $code, 'group' => 'Secretas', 'unlocked' => $unlocked,
+                'name' => $unlocked ? $name : 'Secreto '.(count($secrets) + 1),
+                'criterion' => $unlocked ? $criterion : 'Descubre este logro entrenando y explorando los retos.',
+                'current' => (int) $unlocked, 'target' => 1, 'earned_at' => null,
+            ];
+        }
+
+        return compact('quests', 'items', 'streak', 'chests', 'secrets') + [
+            'coins' => max(0, $funds), 'shortfall' => max(0, -$funds),
+        ];
+    }
+
+    /** Caller holds the player lock. Prices and periods come exclusively from the server. */
+    public static function apply(Player $player, array $report, CarbonImmutable $now, string $action, string $code): array
+    {
+        $state = self::state($player, $report, $now);
+        if ($action === 'claim') {
+            $quest = collect($state['quests'])->firstWhere('code', $code);
+            abort_unless($quest && $quest['current'] >= $quest['target'], 409);
+            $coins = $quest['reward'];
+        } else {
+            $item = collect($state['items'])->firstWhere('code', $code);
+            abort_unless($item, 422);
+            if ($action === 'buy') {
+                abort_unless($item['price'] && ($item['purchased'] || $state['coins'] >= $item['price']), 409);
+                $coins = -$item['price'];
+                $code = 'buy:'.$code;
+            } else {
+                abort_unless($item['available'] && ($action === 'equip' || $item['equipped']), 409);
+                $style = $player->game_style ?? [];
+                $style[$item['slot']] = $action === 'equip' ? $code : null;
+                $player->forceFill(['game_style' => $style])->save();
+
+                return self::state($player, $report, $now);
+            }
+        }
+        DB::table('game_claims')->insertOrIgnore([
+            'player_id' => $player->id, 'code' => $code, 'coins' => $coins, 'claimed_at' => $now,
+        ]);
+
+        return self::state($player, $report, $now);
+    }
+}
