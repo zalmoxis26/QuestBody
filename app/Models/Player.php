@@ -11,6 +11,11 @@ class Player extends Model
 {
     protected $fillable = ['alias', 'goal', 'timezone', 'unit'];
 
+    protected function casts(): array
+    {
+        return ['weekly_routine' => 'array'];
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

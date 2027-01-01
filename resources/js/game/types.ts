@@ -31,7 +31,7 @@ export type MissionSummary = {
     exercise: { code: string; name: string; instructions: string; equipment: string; muscle_group: string; image_key: string; image_alt: string };
     session: { id: number; sets: { id: number; position: number; reps: number; load: string; unit: Unit }[] } | null;
 };
-export type PlayerProgress = { total_xp: number; level: number; level_xp: number; next_level_cost: number; strength: number };
+export type PlayerProgress = { total_xp: number; level: number; level_xp: number; next_level_cost: number; strength: number; resistance: number; agility: number; flexibility: number; consistency: number; cardio_minutes: number; agility_minutes: number; mobility_minutes: number; rank: string; completed_missions: number };
 export type SetInput = { request_id: string; position: number; reps: number; load: string; unit: Unit };
 export type MissionReward = { xp: number; strength: number; achievement: string | null; item: string | null };
 export type SetResponse = { replayed: boolean; mission: MissionSummary; progress: PlayerProgress; reward: MissionReward | null };
@@ -43,5 +43,17 @@ export type DailyMissionsResponse = { missions: MissionSummary[]; progress: Play
 export type InventoryItem = { code: string; name: string; slot: 'wrist'; owned: boolean; equipped: boolean; acquired_at: string | null };
 export type PlayerAchievement = { code: string; name: string; unlocked: boolean; earned_at: string | null; item_name: string };
 export type MissionHistory = MissionSummary & { xp_earned: number };
-export type ProgressResponse = { avatar: AvatarAppearance; progress: PlayerProgress; items: InventoryItem[]; achievements: PlayerAchievement[]; history: MissionHistory[]; completed_missions: number };
+export type ProgressResponse = { avatar: AvatarAppearance; progress: PlayerProgress; items: InventoryItem[]; achievements: PlayerAchievement[]; badges: MilestoneBadge[]; history: MissionHistory[]; completed_missions: number };
 export type EquipmentResponse = { avatar: AvatarAppearance };
+
+export type TrainingCategory = 'strength' | 'cardio' | 'mobility' | 'agility';
+export type TrainingExercise = MissionSummary['exercise'] & { category: TrainingCategory; tips: string | null; alternative: string | null };
+export type TrainingResponse = {
+    week: string[][];
+    default_week: string[][];
+    weekday: number;
+    local_date: string;
+    catalog: TrainingExercise[];
+    activities: { id: number; local_date: string; minutes: number; category: TrainingCategory; name: string }[];
+};
+export type MilestoneBadge = { code: string; name: string; criterion: string; unlocked: boolean; earned_at: string | null };

@@ -1,11 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, Backpack, Check, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
+import { ArrowRight, Backpack, CalendarDays, Check, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
 import AvatarViewer from '@/game/avatar-viewer';
 import TodayMission from '@/game/today-mission';
 import PlayerCollection from '@/game/player-collection';
+import Training from '@/game/training';
 import { GameError, gameRequest } from '@/game/http';
 import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
@@ -24,7 +25,8 @@ function browserTimezone() {
 type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
-    const [activeTab, setActiveTab] = useState<'today' | 'inventory' | 'progress'>('today');
+    const [activeTab, setActiveTab] = useState<'today' | 'training' | 'inventory' | 'progress'>('today');
+    const [trainingOpened, setTrainingOpened] = useState(false);
     const [celebration, setCelebration] = useState(0);
     const [collectionVersion, setCollectionVersion] = useState(0);
     const [appearance, setAppearance] = useState(avatar);
@@ -127,13 +129,14 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             <button type="button" className="qb-text-button" onClick={() => setEditing(true)}>Editar perfil</button>
                         </div>
                         <nav className="qb-game-tabs" aria-label="Secciones del juego">
-                            {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
-                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}
+                            {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'training', label: 'Entrenar', icon: CalendarDays }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
+                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => { setActiveTab(key); if (key === 'training') setTrainingOpened(true); }}
                                     className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
                             ))}
                         </nav>
                         <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onUpdated={(reward) => { setCollectionVersion((value) => value + 1); if (reward) setCelebration(Date.now()); }} /></div>
-                        <PlayerCollection view={activeTab} revision={collectionVersion} onAppearance={setAppearance}/>
+                        {trainingOpened && <div hidden={activeTab !== 'training'}><Training onRecorded={() => setCollectionVersion((value) => value + 1)}/></div>}
+                        <PlayerCollection view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance}/>
                     </>}
                 </section>
             </main>

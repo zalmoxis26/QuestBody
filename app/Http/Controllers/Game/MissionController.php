@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\LocalDay;
+use App\Domain\Game\TrainingProgress;
 use App\Http\Controllers\Controller;
 use App\Models\Achievement;
 use App\Models\Item;
 use App\Models\MissionTemplate;
 use App\Models\Player;
 use App\Models\PlayerMission;
-use App\Models\XpTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -179,6 +179,7 @@ class MissionController extends Controller
                     ['item_id' => $achievement->item_id],
                     ['acquired_at' => $now],
                 );
+                TrainingProgress::syncBadges($player, TrainingProgress::stats($player));
                 $reward = [
                     'xp' => (int) $mission->xp_reward,
                     'strength' => (int) $mission->strength_reward,
@@ -235,9 +236,12 @@ class MissionController extends Controller
                 return $summary;
             });
 
+        $progress = $this->progress($player);
+
         return response()->json([
             'avatar' => $avatar->appearance(),
-            'progress' => $this->progress($player),
+            'progress' => $progress,
+            'badges' => TrainingProgress::syncBadges($player, $progress),
             'items' => $items,
             'achievements' => $achievements,
             'history' => $history,
@@ -247,24 +251,7 @@ class MissionController extends Controller
 
     private function progress(Player $player): array
     {
-        $transactions = XpTransaction::whereHas('playerMission', fn ($query) => $query->where('player_id', $player->id));
-        $total = (int) (clone $transactions)->sum('xp_delta');
-        $remaining = $total;
-        $level = 1;
-        $cost = 100;
-        while ($remaining >= $cost) {
-            $remaining -= $cost;
-            $level++;
-            $cost += 50;
-        }
-
-        return [
-            'total_xp' => $total,
-            'level' => $level,
-            'level_xp' => $remaining,
-            'next_level_cost' => $cost,
-            'strength' => (int) $transactions->sum('strength_delta'),
-        ];
+        return TrainingProgress::stats($player);
     }
 
     private function player(Request $request, bool $lock = false): Player

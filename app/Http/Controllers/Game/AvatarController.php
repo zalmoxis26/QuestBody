@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Game;
 
+use App\Domain\Game\TrainingProgress;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Game\SaveAvatarRequest;
 use App\Models\Avatar;
@@ -21,7 +22,10 @@ class AvatarController extends Controller
             abort_unless($player, 409, 'Primero guarda tu perfil.');
 
             // Only appearance keys are writable here. Equipment has its own action.
-            return $player->avatar()->updateOrCreate([], $request->validated());
+            $avatar = $player->avatar()->updateOrCreate([], $request->validated());
+            TrainingProgress::awardAvatar($player);
+
+            return $avatar;
         });
 
         return response()->json([

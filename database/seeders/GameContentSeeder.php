@@ -50,6 +50,37 @@ class GameContentSeeder extends Seeder
                 ]);
             }
 
+            foreach ([
+                ['leg_press', 'Prensa de pierna', 'strength', 'Prensa', 'Cuádriceps, glúteos', 'Apoya espalda y pies. Flexiona las rodillas dentro de un rango cómodo y empuja con control.', 'Evita despegar la pelvis del respaldo.', 'pendulum_squat'],
+                ['leg_curl', 'Curl femoral', 'strength', 'Máquina de curl femoral', 'Isquiotibiales', 'Alinea el eje de la máquina con las rodillas. Flexiona y vuelve despacio.', 'Evita balancearte o levantar la cadera.', ''],
+                ['lat_pulldown', 'Jalón al pecho', 'strength', 'Polea alta', 'Espalda, bíceps', 'Ajusta el apoyo de muslos. Lleva la barra hacia la parte superior del pecho y vuelve con control.', 'No lleves la barra detrás de la nuca.', 'seated_row'],
+                ['dumbbell_curl', 'Curl de bíceps', 'strength', 'Mancuernas', 'Bíceps', 'Mantén los codos cerca del torso y flexiona sin balancear el cuerpo.', 'Selecciona una carga que puedas controlar.', ''],
+                ['shoulder_press', 'Press de hombro sentado', 'strength', 'Mancuernas o máquina', 'Hombros, tríceps', 'Con el torso apoyado, eleva las manos en un arco cómodo y baja despacio.', 'No arquees exageradamente la espalda.', ''],
+                ['triceps_pushdown', 'Extensión de tríceps en polea', 'strength', 'Polea', 'Tríceps', 'Mantén los codos junto al torso y extiende los antebrazos con control.', 'Evita impulsarte con el cuerpo.', ''],
+                ['calf_raise', 'Elevación de talones', 'strength', 'Máquina o apoyo estable', 'Gemelos', 'Eleva los talones lentamente y baja hasta un rango cómodo.', 'Utiliza un apoyo estable si es necesario.', ''],
+                ['glute_bridge', 'Puente de glúteos', 'strength', 'Colchoneta', 'Glúteos, isquiotibiales', 'Túmbate con rodillas flexionadas y eleva la pelvis con control.', 'No exageres la extensión lumbar.', ''],
+                ['walking', 'Caminata', 'cardio', 'Ninguno o caminadora', 'Cuerpo completo', 'Camina a un ritmo cómodo sobre una superficie segura.', 'Reduce el ritmo o descansa cuando lo necesites.', 'cycling'],
+                ['cycling', 'Bicicleta estática', 'cardio', 'Bicicleta estática', 'Piernas, sistema cardiovascular', 'Ajusta el asiento y pedalea con resistencia cómoda.', 'Evita una resistencia que altere tu técnica.', 'walking'],
+                ['elliptical', 'Elíptica', 'cardio', 'Máquina elíptica', 'Cuerpo completo', 'Sujeta las asas, apoya los pies y mueve los pedales a ritmo cómodo.', 'No te apoyes excesivamente en las asas.', 'cycling'],
+                ['hip_mobility', 'Movilidad de cadera', 'mobility', 'Colchoneta', 'Cadera', 'Realiza movimientos suaves de cadera dentro de un rango cómodo.', 'No fuerces el rango ni rebotes.', ''],
+                ['shoulder_mobility', 'Movilidad de hombros', 'mobility', 'Ninguno', 'Hombros', 'Haz círculos de hombros y elevaciones suaves sin tensión.', 'Detente si aparece dolor.', ''],
+                ['ankle_mobility', 'Movilidad de tobillo', 'mobility', 'Pared o apoyo', 'Tobillos', 'Con apoyo estable, lleva la rodilla hacia delante sin levantar el talón, suavemente.', 'No fuerces el movimiento.', ''],
+                ['balance', 'Equilibrio con apoyo', 'agility', 'Apoyo estable', 'Coordinación, equilibrio', 'De pie junto a un apoyo, alterna el peso entre los pies de manera controlada.', 'Mantén el apoyo cerca y evita superficies inestables.', ''],
+                ['side_steps', 'Pasos laterales', 'agility', 'Espacio despejado', 'Coordinación, piernas', 'Da pasos laterales cortos y controlados, alternando direcciones.', 'Deja espacio libre y evita cambios bruscos.', 'balance'],
+            ] as [$code, $name, $category, $equipment, $muscle, $instructions, $tips, $alternative]) {
+                Exercise::updateOrCreate(['code' => $code], [
+                    'name' => $name,
+                    'category' => $category,
+                    'equipment' => $equipment,
+                    'muscle_group' => $muscle,
+                    'instructions' => $instructions,
+                    'tips' => $tips,
+                    'alternative' => $alternative ?: null,
+                    'image_key' => '',
+                    'image_alt' => '',
+                ]);
+            }
+
             $item = Item::updateOrCreate(['code' => 'violet_wraps'], [
                 'name' => 'Vendas violetas',
                 'slot' => 'wrist',

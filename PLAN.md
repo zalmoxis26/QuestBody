@@ -401,7 +401,9 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 
 ### Fase 2 — rutina y cardio
 
-Calendario semanal, descansos, misiones aeróbicas, minutos acumulables, catálogo, alternativas y contenido multimedia.
+**Bloque 2A — rutina y biblioteca (31/12/2026):** calendario semanal de ejemplo personalizable y persistente (incluye días libres), 19 ejercicios de fuerza, cardio, movilidad y coordinación, búsqueda y filtros, instrucciones, alternativas donde están disponibles, registro de actividades por minutos con UUID y fecha local. Se amplían estadísticas RPG: un punto por cada 10 minutos acumulados de su categoría; Constancia muestra días distintos de actividad, sin castigar descansos. El rango evoluciona con el nivel. Se añaden 11 medallas de hitos, incluida la creación del avatar, también para personajes existentes. Las tres misiones de Hoy, sus acordeones, premios y asignación siguen intactos. La rutina es independiente: todavía no selecciona las misiones por fecha ni otorga XP por minutos.
+
+**Pendiente 2B:** rotación automática de tres misiones según día, rutina, equipo y alternativas; misiones aeróbicas con metas y recompensas, cumplimiento semanal con calendario histórico y recursos multimedia autorizados. La biblioteca inicial permite agregar esos recursos después. La evolución visual del avatar y vitrina 3D permanecen para fase 3. Verificación del bloque 2A mediante CI y revisión móvil.
 
 ### Fase 3 — identidad y progreso
 

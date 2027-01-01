@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** fase 1, quinto bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, validados en CI. Inventario, equipamiento, medallas e historial reciente están implementados, validados en CI. El visor Three.js original provisional está integrado, con retrato 2D de respaldo. Ver [PLAN.md](PLAN.md).
+**Estado:** fase 2, bloque de rutina y biblioteca en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, validados en CI. Inventario, equipamiento, medallas e historial reciente están implementados, validados en CI. El visor Three.js original provisional está integrado, con retrato 2D de respaldo. Ver [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -67,6 +67,23 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 - `PUT /juego/avatar/munecas`: recibe exclusivamente `item_code` (clave de objeto propio de la ranura wrist o null para retirar). Devuelve la apariencia actualizada; 403 si no posee el objeto, 422 si la petición es inválida y 409 si falta completar el alta. Equipar o retirar no cambia XP ni premios.
 
 La zona se confirma en la interfaz y deja de ser editable cuando existe una misión. La fecha civil y la siguiente medianoche se calculan en el servidor, respetando los cambios de horario. Para el MVP no se exige verificar el correo antes de crear el perfil; se preservan las funciones de verificación y recuperación de Fortify. Configura un servicio de correo antes del despliegue.
+
+## Rutina semanal y biblioteca
+
+En Entrenar se puede editar y guardar un calendario de lunes a domingo, dejando días libres. El ejemplo se puede restaurar; la rutina no modifica las tres misiones de Hoy. La biblioteca permite buscar y filtrar 19 ejercicios por categoría y consultar instrucciones y alternativas. Las actividades de cardio, movilidad y coordinación se registran por minutos; cada 10 minutos acumulados suma un punto RPG de su tipo, sin XP adicional. Constancia cuenta días distintos de actividad. Progreso muestra rangos y nuevas medallas, incluyendo creación de avatar.
+
+- `GET /juego/rutina`: catálogo, semana guardada y predeterminada, día local, últimos 20 registros de minutos.
+- `PUT /juego/rutina`: `week`, lista de siete listas de códigos de ejercicios (lunes a domingo), hasta diez por día, sin duplicados en el mismo día.
+- `POST /juego/actividades`: `exercise_code`, `minutes` (1–240), `request_id` UUID. Solo categorías por tiempo; reintentos idénticos no duplican registros.
+- Las estadísticas y medallas se calculan en servidor; no representan mediciones clínicas. La rotación dinámica, metas aeróbicas con XP, cumplimiento semanal histórico y la evolución visual avanzada quedan pendientes.
+
+Actualizar Codespace existente sin borrar progreso:
+
+```bash
+php artisan migrate
+php artisan db:seed --class=GameContentSeeder
+npm run build
+```
 
 ## Persistencia
 

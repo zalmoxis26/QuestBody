@@ -38,7 +38,7 @@ class GameContentTest extends TestCase
         ]);
 
         $this->seed(GameContentSeeder::class);
-        $this->assertDatabaseCount('exercises', 3);
+        $this->assertDatabaseCount('exercises', 19);
         $this->assertDatabaseCount('mission_templates', 3);
         $this->assertDatabaseCount('achievements', 1);
         $this->assertDatabaseCount('items', 1);

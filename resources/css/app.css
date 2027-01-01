@@ -308,7 +308,7 @@
 /* RPG collection and progression, using the existing portrait and mission colors. */
 .qb-char-wrap { position:absolute; left:-1px; right:-1px; bottom:12px; height:22px; border-radius:5px; background:repeating-linear-gradient(15deg,#6c49c8 0 4px,#ad94ff 5px 7px,#7d59da 8px 12px); box-shadow:0 2px 4px #0006,inset 2px 0 4px #fff3; border:1px solid #ba9cff; }
 .qb-equipped-label { display:flex; align-items:center; gap:6px; color:#93e2b1; font-size:12px; margin:9px 0; }
-.qb-game-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:22px 0 10px; background:#10121e; padding:5px; border-radius:12px; border:1px solid #352e46; }
+.qb-game-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:22px 0 10px; background:#10121e; padding:5px; border-radius:12px; border:1px solid #352e46; }
 .qb-game-tabs button { display:grid; place-items:center; gap:5px; padding:10px 4px; border-radius:8px; color:#a9a4bd; font-size:12px; font-weight:700; cursor:pointer; min-width:0; }
 .qb-game-tabs .qb-game-tab-active { background:#30264a; color:#d9caff; box-shadow:0 0 0 1px #6f58aa inset; }
 .qb-collection { margin-top:19px; }
@@ -372,3 +372,43 @@
 .qb-viewer-controls button { display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #504461; border-radius:8px; color:#ded2f9; font-size:12px; cursor:pointer; min-height:38px; }
 .qb-viewer-controls button span { display:flex; }
 .qb-viewer-controls > span { font-size:11px; color:var(--qb-muted); flex:1; }
+
+/* Weekly planner and search-first exercise library. */
+.qb-training { margin-top:19px; display:grid; gap:12px; }
+.qb-training .qb-collection-heading { margin-bottom:0; color:#d9caff; }
+.qb-training-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#10121e; padding:4px; border:1px solid #373145; border-radius:11px; }
+.qb-training-tabs button,.qb-training-filters button { color:#b9b0cb; font-size:12px; font-weight:700; cursor:pointer; min-height:38px; border-radius:8px; }
+.qb-training-tabs button[aria-pressed=true],.qb-training-filters button[aria-pressed=true] { background:#33264e; color:#e3d5ff; box-shadow:inset 0 0 0 1px #7961b0; }
+.qb-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.qb-week button { min-width:0; display:grid; justify-items:center; gap:5px; background:#171727; border:1px solid #3a344a; padding:10px 2px 6px; border-radius:9px; color:#c4bfd3; cursor:pointer; }
+.qb-week button span { font-size:11px; } .qb-week button strong { font-size:17px; color:#dac9ff; }
+.qb-week button[aria-pressed=true] { background:#32274a; border-color:#9c82e1; }
+.qb-week i { width:5px; height:5px; border-radius:50%; }
+.qb-week .qb-week-today { background:#c5f36c; }
+.qb-training .qb-collection-subheading,.qb-training .qb-collection-list { margin-top:0; }
+.qb-routine-entry,.qb-training-rest { display:flex; align-items:center; gap:10px; background:#18182a; padding:12px; border-radius:10px; border:1px solid #40364e; font-size:13px; }
+.qb-routine-entry > div,.qb-training-rest > div { display:grid; gap:4px; flex:1; min-width:0; }
+.qb-routine-entry svg,.qb-training-rest svg { flex:none; color:#b8a2ef; }
+.qb-routine-entry small,.qb-training-rest small { color:#aba4bd; font-size:11px; }
+.qb-routine-entry button { color:#b9a7d7; padding:6px; cursor:pointer; }
+.qb-training-rest { border-style:dashed; }
+.qb-training-add,.qb-training-actions { display:flex; align-items:center; gap:8px; }
+.qb-training-add select,.qb-training-search input,.qb-training-log input { min-width:0; width:100%; font-size:16px; background:#11121e; color:#e5ddf4; padding:10px; border:1px solid #514764; border-radius:9px; }
+.qb-training-add button { display:grid; place-items:center; flex:none; min-width:44px; min-height:44px; border-radius:8px; background:#382b53; color:#e1d4ff; }
+.qb-training-actions > button { flex:1; min-width:0; font-size:12px; margin-top:0; }
+.qb-training button:disabled { opacity:.45; cursor:not-allowed; }
+.qb-training-search { display:flex; align-items:center; gap:7px; color:#b9a7ef; }
+.qb-training-filters { display:flex; flex-wrap:wrap; gap:5px; }
+.qb-training-filters button { border:1px solid #423a52; padding:6px 10px; }
+.qb-exercise-entry { background:#151522; border:1px solid #393347; border-radius:12px; overflow:hidden; }
+.qb-exercise-toggle { display:flex; align-items:center; text-align:left; width:100%; gap:9px; padding:11px; cursor:pointer; }
+.qb-exercise-toggle > span:nth-child(2) { flex:1; min-width:0; display:grid; gap:4px; }
+.qb-exercise-toggle strong { font-size:14px; } .qb-exercise-toggle small { font-size:11px; color:#aaa2bd; }
+.qb-exercise-icon { display:grid; place-items:center; width:37px; height:37px; border-radius:9px; background:#30254b; color:#c2aeff; flex:none; }
+.qb-exercise-toggle > svg { color:#b6a7cc; flex:none; }
+.qb-exercise-toggle[aria-expanded=true] > svg { transform:rotate(180deg); }
+.qb-exercise-detail { display:grid; gap:9px; border-top:1px solid #393347; padding:12px; font-size:13px; color:#dbd3e7; }
+.qb-training-log { display:grid; gap:6px; border-top:1px solid #40364e; padding-top:10px; }
+.qb-training-log label { display:grid; gap:5px; font-size:12px; }
+.qb-training-log small { color:#aaa2bd; font-size:11px; }
+@media(max-width:365px) { .qb-game-tabs button { font-size:10px; } .qb-week button span { font-size:10px; } }

@@ -1,4 +1,4 @@
-import { Backpack, Check, Dumbbell, LockKeyhole, Medal, RefreshCw, Trophy, Zap } from 'lucide-react';
+import { Backpack, CalendarDays, Check, Dumbbell, HeartPulse, Move, LockKeyhole, Medal, RefreshCw, Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gameRequest, GameError } from './http';
 import type { AvatarAppearance, EquipmentResponse, InventoryItem, ProgressResponse } from './types';
@@ -105,20 +105,31 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
             </>}
             {data && view === 'progress' && <>
                 <div className="qb-rpg-stats">
-                    <div className="qb-rpg-level"><Zap size={22}/><div><small>Nivel</small><strong>{data.progress.level}</strong></div>
+                    <div className="qb-rpg-level"><Zap size={22}/><div><small>{data.progress.rank} · Nivel</small><strong>{data.progress.level}</strong></div>
                         <div className="qb-rpg-meter"><span>{data.progress.level_xp}/{data.progress.next_level_cost} XP</span><progress aria-label="Experiencia del nivel" value={data.progress.level_xp} max={data.progress.next_level_cost}/></div>
                     </div>
                     <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza</span><strong>{data.progress.strength}</strong></div>
+                    <div className="qb-rpg-stat"><HeartPulse size={18}/><span>Resistencia · {data.progress.cardio_minutes} min</span><strong>{data.progress.resistance}</strong></div>
+                    <div className="qb-rpg-stat"><Move size={18}/><span>Agilidad · {data.progress.agility_minutes} min</span><strong>{data.progress.agility}</strong></div>
+                    <div className="qb-rpg-stat"><Move size={18}/><span>Flexibilidad · {data.progress.mobility_minutes} min</span><strong>{data.progress.flexibility}</strong></div>
+                    <div className="qb-rpg-stat"><CalendarDays size={18}/><span>Constancia · días activos</span><strong>{data.progress.consistency}</strong></div>
                     <div className="qb-rpg-stat"><Zap size={18}/><span>XP total</span><strong>{data.progress.total_xp}</strong></div>
                     <div className="qb-rpg-stat"><Trophy size={18}/><span>Misiones completadas</span><strong>{data.completed_missions}</strong></div>
                 </div>
-                <div className="qb-collection-subheading"><h4>Medallas</h4><span>{data.achievements.filter((a) => a.unlocked).length}/{data.achievements.length}</span></div>
+                <div className="qb-collection-subheading"><h4>Medallas</h4><span>{data.achievements.filter((a) => a.unlocked).length + data.badges.filter((a) => a.unlocked).length}/{data.achievements.length + data.badges.length}</span></div>
                 <div className="qb-collection-list">
                     {data.achievements.map((achievement) => <article key={achievement.code} className={'qb-loot-card qb-medal-card' + (achievement.unlocked ? ' qb-medal-unlocked' : '')}>
                         <div className="qb-medal-art" aria-hidden="true"><Medal size={33}/>{!achievement.unlocked && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}</div>
                         <div className="qb-loot-info"><strong>{achievement.name}</strong><small>Premio: {achievement.item_name}</small>
                             <span className="qb-collection-caption">{achievement.unlocked ? 'Desbloqueada' : 'Completa tu primera misión de fuerza'}</span></div>
                         {achievement.unlocked && <Check size={19} className="qb-loot-equipped"/>}
+                    </article>)}
+                </div>
+                <div className="qb-collection-list">
+                    {[...data.badges].sort((a, b) => Number(b.unlocked) - Number(a.unlocked)).map((badge) => <article key={badge.code} className={'qb-loot-card qb-medal-card' + (badge.unlocked ? ' qb-medal-unlocked' : '')}>
+                        <div className="qb-medal-art" aria-hidden="true"><Medal size={33}/>{!badge.unlocked && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}</div>
+                        <div className="qb-loot-info"><strong>{badge.name}</strong><small>{badge.criterion}</small><span className="qb-collection-caption">{badge.unlocked ? 'Desbloqueada' : 'Por desbloquear'}</span></div>
+                        {badge.unlocked && <Check size={19} className="qb-loot-equipped"/>}
                     </article>)}
                 </div>
                 <div className="qb-collection-subheading"><h4>Historial reciente</h4></div>
