@@ -81,6 +81,30 @@ class GameContentSeeder extends Seeder
                 ]);
             }
 
+            foreach ([
+                ['bench_press', 'Press de banca', 'Barra y banco', 'Pecho, tríceps', 'Con un banco estable, coloca pies firmes, baja la barra de forma controlada y empuja manteniendo la postura.', 'Usa seguros o ayuda cuando sea necesario.', 'chest_press'],
+                ['incline_press', 'Press inclinado con mancuernas', 'Mancuernas y banco', 'Pecho superior, tríceps', 'Apoya la espalda, baja las mancuernas con control y empuja sin golpearlas.', 'Evita un rango incómodo.', 'chest_press'],
+                ['pec_deck', 'Aperturas en máquina', 'Máquina pec deck', 'Pecho', 'Ajusta el asiento y acerca los brazos con un movimiento controlado.', 'Evita llevar los hombros demasiado atrás.', 'chest_press'],
+                ['one_arm_row', 'Remo unilateral', 'Mancuerna y banco', 'Espalda, bíceps', 'Apoya una mano y lleva la mancuerna hacia la cadera sin girar el torso.', 'Mantén el torso estable.', 'seated_row'],
+                ['cable_row', 'Remo en polea', 'Polea baja', 'Espalda, bíceps', 'Con el tronco estable, lleva el agarre hacia el abdomen y regresa despacio.', 'No uses el impulso lumbar.', 'seated_row'],
+                ['hammer_curl', 'Curl martillo', 'Mancuernas', 'Bíceps, antebrazo', 'Flexiona los codos con palmas enfrentadas y baja con control.', 'Evita balancear el torso.', 'dumbbell_curl'],
+                ['preacher_curl', 'Curl predicador', 'Máquina o banco Scott', 'Bíceps', 'Apoya los brazos y flexiona sin levantar los codos del soporte.', 'Evita extender bruscamente el codo.', 'dumbbell_curl'],
+                ['overhead_triceps', 'Extensión de tríceps sobre cabeza', 'Polea o mancuerna', 'Tríceps', 'Con una postura estable, extiende el codo sin mover excesivamente el brazo.', 'Usa rango cómodo.', 'triceps_pushdown'],
+                ['hack_squat', 'Sentadilla hack', 'Máquina hack', 'Cuádriceps, glúteos', 'Ajusta los seguros, apoya el cuerpo y flexiona las rodillas con control.', 'Mantén los pies apoyados.', 'leg_press'],
+                ['leg_extension', 'Extensión de pierna', 'Máquina de extensión', 'Cuádriceps', 'Alinea el eje con la rodilla y extiende suave; regresa con control.', 'No bloquees bruscamente las rodillas.', 'leg_press'],
+                ['hip_thrust', 'Hip thrust', 'Banco o máquina', 'Glúteos', 'Apoya el torso, eleva la pelvis y baja con control.', 'Evita arquear la zona lumbar.', 'glute_bridge'],
+                ['lateral_raise', 'Elevaciones laterales', 'Mancuernas', 'Hombros', 'Eleva los brazos a un rango cómodo y baja sin impulso.', 'Recuerda mantener el control.', 'shoulder_press'],
+                ['face_pull', 'Face pull', 'Polea alta', 'Hombros, espalda alta', 'Lleva la cuerda hacia el rostro con control y regresa despacio.', 'Evita extender el cuello.', 'seated_row'],
+                ['crunch', 'Crunch abdominal', 'Colchoneta', 'Abdomen, core', 'Túmbate con rodillas flexionadas y eleva suavemente el tronco antes de volver.', 'Evita tirar del cuello.', ''],
+            ] as [$code, $name, $equipment, $muscle, $instructions, $tips, $alternative]) {
+                Exercise::updateOrCreate(['code' => $code], [
+                    'name' => $name, 'category' => 'strength', 'equipment' => $equipment,
+                    'muscle_group' => $muscle, 'instructions' => $instructions,
+                    'tips' => $tips, 'alternative' => $alternative ?: null,
+                    'image_key' => '', 'image_alt' => '',
+                ]);
+            }
+
             $item = Item::updateOrCreate(['code' => 'violet_wraps'], [
                 'name' => 'Vendas violetas',
                 'slot' => 'wrist',

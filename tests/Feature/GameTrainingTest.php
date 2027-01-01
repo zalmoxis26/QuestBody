@@ -29,7 +29,7 @@ class GameTrainingTest extends TestCase
         $this->getJson('/juego/rutina')->assertUnauthorized();
         $this->putJson('/juego/rutina', [])->assertUnauthorized();
         $owner = $this->createCharacter();
-        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(7, 'week')->assertJsonCount(19, 'catalog');
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(7, 'week')->assertJsonCount(33, 'catalog');
         $missions = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions');
         $week = [['walking'], [], [], ['seated_row'], [], [], []];
         $this->putJson('/juego/rutina', ['week' => $week])->assertOk()->assertJsonPath('week', $week);
@@ -51,7 +51,7 @@ class GameTrainingTest extends TestCase
         $this->assertDatabaseHas('player_badges', ['player_id' => $owner->player()->firstOrFail()->id, 'code' => 'first_avatar']);
         $input = ['request_id' => (string) Str::uuid(), 'exercise_code' => 'walking', 'minutes' => 15];
         $this->postJson('/juego/actividades', $input)->assertCreated()
-            ->assertJsonPath('progress.resistance', 1)->assertJsonPath('progress.total_xp', 0)
+            ->assertJsonPath('progress.resistance', 1)->assertJsonPath('progress.total_xp', 15)->assertJsonPath('xp_delta', 15)
             ->assertJsonPath('progress.consistency', 1);
         $this->postJson('/juego/actividades', $input)->assertOk()->assertJsonPath('replayed', true);
         $this->postJson('/juego/actividades', array_replace($input, ['minutes' => 20]))->assertConflict();
@@ -68,5 +68,26 @@ class GameTrainingTest extends TestCase
         $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(0, 'activities');
         $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('progress.resistance', 0)->assertJsonPath('badges.1.unlocked', false);
         $this->actingAs($owner)->getJson('/juego/rutina')->assertOk()->assertJsonCount(3, 'activities');
+    }
+    public function test_today_selection_and_extra_series_are_private_and_reversible(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $owner = $this->createCharacter();
+        $this->putJson('/juego/entrenamiento/hoy', ['exercises' => ['bench_press', 'walking']])->assertOk();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('today', ['bench_press', 'walking']);
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('progress.total_xp', 0);
+        $input = ['request_id' => (string) Str::uuid(), 'exercise_code' => 'bench_press', 'reps' => 8, 'load' => '30.00', 'unit' => 'kg'];
+        $this->postJson('/juego/actividades', $input)->assertCreated()->assertJsonPath('xp_delta', 10)
+            ->assertJsonPath('progress.total_xp', 10)->assertJsonPath('progress.extra_sets', 1);
+        $this->postJson('/juego/actividades', $input)->assertOk()->assertJsonPath('xp_delta', 0);
+        $id = $this->getJson('/juego/rutina')->assertOk()->json('activities.0.id');
+        $this->createCharacter();
+        $this->deleteJson('/juego/actividades/'.$id)->assertNotFound();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(0, 'today');
+        $this->actingAs($owner)->deleteJson('/juego/actividades/'.$id)->assertOk()
+            ->assertJsonPath('xp_delta', -10)->assertJsonPath('progress.total_xp', 0);
+        $this->deleteJson('/juego/actividades/'.$id)->assertOk()->assertJsonPath('xp_delta', 0);
+        $this->postJson('/juego/actividades', $input)->assertConflict();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonCount(0, 'activities');
     }
 }

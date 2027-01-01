@@ -124,6 +124,8 @@ class MissionController extends Controller
             $load = number_format((float) $data['load'], 2, '.', '');
             $this->expireMissions($player, $now);
             $mission->refresh();
+            abort_if(DB::table('mission_set_corrections')->where('workout_session_id', $workout->id)
+                ->where('request_id', $data['request_id'])->exists(), 409, 'Esta serie fue eliminada.');
             $existing = $workout->sets()->where('request_id', $data['request_id'])->first();
             if ($existing) {
                 abort_unless(
@@ -140,6 +142,7 @@ class MissionController extends Controller
                     'mission' => $this->summary($mission),
                     'progress' => $this->progress($player),
                     'reward' => null,
+                    'xp_delta' => 0,
                 ]);
             }
 
@@ -179,7 +182,6 @@ class MissionController extends Controller
                     ['item_id' => $achievement->item_id],
                     ['acquired_at' => $now],
                 );
-                TrainingProgress::syncBadges($player, TrainingProgress::stats($player));
                 $reward = [
                     'xp' => (int) $mission->xp_reward,
                     'strength' => (int) $mission->strength_reward,
@@ -188,15 +190,92 @@ class MissionController extends Controller
                 ];
             }
 
+            $progress = $this->progress($player);
+            TrainingProgress::syncBadges($player, $progress);
+            $delta = TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $position)
+                - TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $position - 1);
+
             return response()->json([
+                'xp_delta' => $delta,
                 'replayed' => false,
                 'session_id' => $workout->id,
                 'set' => $set->only(['id', 'position', 'reps', 'load', 'unit']),
                 'mission' => $this->summary($mission),
-                'progress' => $this->progress($player),
+                'progress' => $progress,
                 'reward' => $reward,
             ], 201);
         });
+    }
+
+    public function removeSet(Request $request, int $session, int $set): JsonResponse
+    {
+        $this->rejectFields($request);
+
+        return DB::transaction(function () use ($request, $session, $set): JsonResponse {
+            $player = $this->player($request, true);
+            $mission = $player->missions()->whereHas('session', fn ($query) => $query->whereKey($session))
+                ->lockForUpdate()->firstOrFail();
+            $workout = $mission->session()->firstOrFail();
+            $before = $this->progress($player);
+            $record = $workout->sets()->find($set);
+            if (! $record) {
+                abort_unless(DB::table('mission_set_corrections')->where('workout_session_id', $session)->where('set_id', $set)->exists(), 404);
+
+                return response()->json(['mission' => $this->summary($mission), 'progress' => $before, 'xp_delta' => 0,
+                    'avatar' => $player->avatar()->with('wristItem')->firstOrFail()->appearance()]);
+            }
+            DB::table('mission_set_corrections')->insert([
+                'workout_session_id' => $session, 'set_id' => $record->id, 'request_id' => $record->request_id,
+                'original' => json_encode($record->only(['position', 'reps', 'load', 'unit', 'recorded_at']), JSON_THROW_ON_ERROR),
+                'deleted_at' => now(),
+            ]);
+            $position = (int) $record->position;
+            $record->delete();
+            // Update in ascending order so the unique session/position index remains valid.
+            foreach ($workout->sets()->where('position', '>', $position)->orderBy('position')->get() as $remaining) {
+                $remaining->update(['position' => (int) $remaining->position - 1]);
+            }
+
+            $now = CarbonImmutable::now('UTC');
+            $this->expireMissions($player, $now);
+            $mission->refresh();
+            if ($mission->status === 'completed') {
+                $mission->xpTransaction()->delete();
+                $expired = $mission->expires_at->lte($now);
+                $mission->update(['status' => $expired ? 'expired' : 'in_progress', 'completed_at' => null]);
+                $workout->update(['ended_at' => $expired ? $mission->expires_at : null]);
+                $this->reconcileFirstIron($player);
+            }
+            $progress = $this->progress($player);
+            TrainingProgress::syncBadges($player, $progress, true);
+
+            return response()->json([
+                'mission' => $this->summary($mission->refresh()), 'progress' => $progress,
+                'xp_delta' => $progress['total_xp'] - $before['total_xp'],
+                'avatar' => $player->avatar()->with('wristItem')->firstOrFail()->appearance(),
+            ]);
+        });
+    }
+
+    private function reconcileFirstIron(Player $player): void
+    {
+        $achievement = Achievement::where('code', 'first_iron')->first();
+        if (! $achievement) {
+            return;
+        }
+        $earned = $player->achievements()->where('achievement_id', $achievement->id)->first();
+        if (! $earned) {
+            return;
+        }
+        $other = $player->missions()->where('status', 'completed')->orderBy('completed_at')->first();
+        if ($other) {
+            $earned->forceFill(['player_mission_id' => $other->id])->save();
+
+            return;
+        }
+        $earned->delete();
+        $player->avatar()->where('wrist_item_id', $achievement->item_id)->update(['wrist_item_id' => null]);
+        $player->items()->where('item_id', $achievement->item_id)->delete();
     }
 
     public function progressPage(Request $request): JsonResponse
@@ -231,7 +310,7 @@ class MissionController extends Controller
                 if (in_array($mission->status, ['available', 'in_progress'], true) && $mission->expires_at->lte($now)) {
                     $summary['status'] = 'expired';
                 }
-                $summary['xp_earned'] = (int) ($mission->xpTransaction?->xp_delta ?? 0);
+                $summary['xp_earned'] = (int) ($mission->xpTransaction?->xp_delta ?? TrainingProgress::missionXp((int) $mission->xp_reward, (int) $mission->target_sets, $summary['sets_done']));
 
                 return $summary;
             });

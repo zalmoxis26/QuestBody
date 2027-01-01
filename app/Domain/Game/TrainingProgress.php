@@ -8,10 +8,35 @@ use Illuminate\Support\Facades\DB;
 
 class TrainingProgress
 {
+    // A daily mission still pays its assigned reward in total, spread across its sets.
+    public static function missionXp(int $reward, int $target, int $done): int
+    {
+        return intdiv($reward * min($done, max(1, $target)), max(1, $target));
+    }
+
+    public static function activityXp(string $category, int $minutes): int
+    {
+        return $category === 'strength' ? 10 : min(60, max(0, $minutes));
+    }
+
     public static function stats(Player $player): array
     {
         $transactions = XpTransaction::whereHas('playerMission', fn ($query) => $query->where('player_id', $player->id));
         $total = (int) (clone $transactions)->sum('xp_delta');
+        $partial = DB::table('player_missions as m')
+            ->join('workout_sessions as w', 'w.player_mission_id', '=', 'm.id')
+            ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
+            ->leftJoin('xp_transactions as x', 'x.player_mission_id', '=', 'm.id')
+            ->where('m.player_id', $player->id)->whereNull('x.id')
+            ->groupBy('m.id', 'm.xp_reward', 'm.target_sets')
+            ->selectRaw('m.id, m.xp_reward, m.target_sets, COUNT(s.id) as sets_done')->get();
+        $total += $partial->sum(fn ($m) => self::missionXp((int) $m->xp_reward, (int) $m->target_sets, (int) $m->sets_done));
+        $activities = DB::table('player_activities')->where('player_id', $player->id)->whereNull('deleted_at');
+        $totals = (clone $activities)->selectRaw('category, SUM(minutes) as minutes, COUNT(*) as entries')
+            ->groupBy('category')->get()->keyBy('category');
+        // For timed activities, points are based on duration with a per-record cap.
+        $activityXp = (int) (clone $activities)->selectRaw("COALESCE(SUM(CASE WHEN category = 'strength' THEN 10 WHEN minutes > 60 THEN 60 ELSE minutes END), 0) as xp")->value('xp');
+        $total += $activityXp;
         $remaining = $total;
         $level = 1;
         $cost = 100;
@@ -21,19 +46,22 @@ class TrainingProgress
             $cost += 50;
         }
 
-        $minutes = DB::table('player_activities')->where('player_id', $player->id)
-            ->selectRaw('category, SUM(minutes) as total')->groupBy('category')->pluck('total', 'category');
+        $minutes = $totals->map(fn ($row) => (int) $row->minutes);
+        $extraSets = (int) ($totals->get('strength')->entries ?? 0);
         $completed = $player->missions()->where('status', 'completed');
-        $dates = (clone $completed)->select('local_date')->toBase()->pluck('local_date')
-            ->merge(DB::table('player_activities')->where('player_id', $player->id)->pluck('local_date'))
-            ->unique()->count();
+        $dates = DB::table('player_missions as m')->join('workout_sessions as w', 'w.player_mission_id', '=', 'm.id')
+            ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
+            ->where('m.player_id', $player->id)->distinct()->pluck('m.local_date')
+            ->merge((clone $activities)->distinct()->pluck('local_date'))->unique()->count();
 
         return [
             'total_xp' => $total,
             'level' => $level,
             'level_xp' => $remaining,
             'next_level_cost' => $cost,
-            'strength' => (int) $transactions->sum('strength_delta'),
+            'strength' => (int) $transactions->sum('strength_delta') + intdiv($extraSets, 3),
+            'extra_sets' => $extraSets,
+            'activity_xp' => $activityXp,
             'resistance' => intdiv((int) ($minutes['cardio'] ?? 0), 10),
             'agility' => intdiv((int) ($minutes['agility'] ?? 0), 10),
             'flexibility' => intdiv((int) ($minutes['mobility'] ?? 0), 10),
@@ -76,11 +104,14 @@ class TrainingProgress
     }
 
     /** Persist unlocks exactly once; callers must resolve the authenticated player. */
-    public static function syncBadges(Player $player, array $stats): array
+    public static function syncBadges(Player $player, array $stats, bool $correct = false): array
     {
         $definitions = self::milestones($stats);
         $earned = DB::table('player_badges')->where('player_id', $player->id)->pluck('earned_at', 'code');
         foreach ($definitions as [$code, $name, $criterion, $eligible]) {
+            if ($correct && ! $eligible && $earned->has($code)) {
+                DB::table('player_badges')->where('player_id', $player->id)->where('code', $code)->delete();
+            }
             if ($eligible && ! $earned->has($code)) {
                 DB::table('player_badges')->insertOrIgnore([
                     'player_id' => $player->id, 'code' => $code, 'earned_at' => now(),

@@ -70,11 +70,13 @@ La zona se confirma en la interfaz y deja de ser editable cuando existe una misi
 
 ## Rutina semanal y biblioteca
 
-En Entrenar se puede editar y guardar un calendario de lunes a domingo, dejando días libres. El ejemplo se puede restaurar; la rutina no modifica las tres misiones de Hoy. La biblioteca permite buscar y filtrar 19 ejercicios por categoría y consultar instrucciones y alternativas. Las actividades de cardio, movilidad y coordinación se registran por minutos; cada 10 minutos acumulados suma un punto RPG de su tipo, sin XP adicional. Constancia cuenta días distintos de actividad. Progreso muestra rangos y nuevas medallas, incluyendo creación de avatar.
+La lista de ejercicios de Hoy es independiente de las tres misiones y se puede editar por grupo muscular con búsqueda. Cada serie de misión acredita su parte de los 60 XP; cada serie extra 10 XP y cada minuto de cardio, movilidad o coordinación 1 XP (máximo 60 por registro). Se puede eliminar una serie o actividad y se recalculan XP y recompensas. Los sonidos se pueden silenciar desde la barra de experiencia.
+
+En Entrenar se puede editar y guardar un calendario de lunes a domingo, dejando días libres. El ejemplo se puede restaurar; la rutina no modifica las tres misiones de Hoy. La biblioteca permite buscar y filtrar 33 ejercicios por categoría y consultar instrucciones y alternativas. Las actividades de cardio, movilidad y coordinación se registran por minutos; cada 10 minutos acumulados suma un punto RPG de su tipo, con XP adicional según la duración. Constancia cuenta días distintos de actividad. Progreso muestra rangos y nuevas medallas, incluyendo creación de avatar.
 
 - `GET /juego/rutina`: catálogo, semana guardada y predeterminada, día local, últimos 20 registros de minutos.
 - `PUT /juego/rutina`: `week`, lista de siete listas de códigos de ejercicios (lunes a domingo), hasta diez por día, sin duplicados en el mismo día.
-- `POST /juego/actividades`: `exercise_code`, `minutes` (1–240), `request_id` UUID. Solo categorías por tiempo; reintentos idénticos no duplican registros.
+- `POST /juego/actividades`: `exercise_code`, `minutes` (1–240), `request_id` UUID. También admite series de fuerza con `reps`, `load` y `unit`; reintentos idénticos no duplican registros. `DELETE /juego/actividades/{id}` elimina un registro. `DELETE /juego/sesiones/{session}/series/{set}` corrige una serie de misión. `PUT /juego/entrenamiento/hoy` guarda los códigos seleccionados para hoy.
 - Las estadísticas y medallas se calculan en servidor; no representan mediciones clínicas. La rotación dinámica, metas aeróbicas con XP, cumplimiento semanal histórico y la evolución visual avanzada quedan pendientes.
 
 Actualizar Codespace existente sin borrar progreso:

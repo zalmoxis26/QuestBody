@@ -412,3 +412,69 @@
 .qb-training-log label { display:grid; gap:5px; font-size:12px; }
 .qb-training-log small { color:#aaa2bd; font-size:11px; }
 @media(max-width:365px) { .qb-game-tabs button { font-size:10px; } .qb-week button span { font-size:10px; } }
+
+/* RPG feedback: shared between Today, Training and Progress. */
+.qb-xp-hud { position:sticky; top:8px; z-index:8; display:grid; gap:9px; margin:14px 0 16px; padding:13px; border:1px solid #645080; border-radius:14px; background:linear-gradient(135deg,#221b36,#161928 70%); box-shadow:0 8px 22px #08071075; isolation:isolate; }
+.qb-xp-top { display:flex; align-items:center; gap:9px; min-width:0; }
+.qb-xp-emblem { flex:none; width:38px; height:38px; display:grid; place-items:center; color:#d3c2ff; background:#3b2b58; border:1px solid #6f569c; border-radius:11px; }
+.qb-xp-label,.qb-xp-numbers { display:grid; gap:2px; min-width:0; }
+.qb-xp-label { flex:1; }
+.qb-xp-label strong { color:#eee7ff; font-size:16px; line-height:1.2; }
+.qb-xp-label small,.qb-xp-numbers small { color:#a9a1bd; font-size:10px; }
+.qb-xp-numbers { text-align:right; flex:none; }
+.qb-xp-numbers strong { color:#ddcbff; font-size:14px; font-variant-numeric:tabular-nums; }
+.qb-xp-numbers strong span { color:#b5a8c5; font-size:11px; font-weight:500; }
+.qb-xp-track { height:10px; background:#342c48; border-radius:99px; overflow:hidden; }
+.qb-xp-track i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#7356e4,#c8a9ff 70%,#c9f681); box-shadow:0 0 12px #c3a6ff90; transition:width .55s cubic-bezier(.2,.75,.22,1); }
+.qb-xp-bottom { display:flex; justify-content:space-between; gap:5px; color:#c6b9db; font-size:10px; }
+.qb-sound-toggle { flex:none; width:34px; height:34px; display:grid; place-items:center; color:#d9cdf7; background:#252037; border:1px solid #4c405d; border-radius:8px; cursor:pointer; }
+.qb-xp-toast { position:absolute; inset:auto 0 -42px; margin:auto; width:max-content; max-width:100%; z-index:2; display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 13px; background:#243921; border:1px solid #81bd5c; box-shadow:0 6px 18px #05050ba0; border-radius:12px; color:#dcffae; font-size:12px; animation:qb-pop-in .32s ease-out both; pointer-events:none; }
+.qb-xp-toast strong { font-size:14px; }
+.qb-xp-toast small { display:block; color:#decc9e; font-size:11px; }
+.qb-xp-toast.qb-xp-loss { color:#ffc5c0; background:#3b252b; border-color:#a45360; }
+.qb-xp-levelup { border-color:#dabb78; animation:qb-level-glow .7s ease-in-out 3; }
+.qb-xp-levelup .qb-xp-toast { background:linear-gradient(135deg,#59401d,#2a2039); color:#ffe496; border-color:#d8b368; inset:auto 0 -55px; }
+@keyframes qb-pop-in { from {opacity:0;transform:translateY(-8px) scale(.94)} to {opacity:1;transform:translateY(0) scale(1)} }
+@keyframes qb-level-glow { 50% { box-shadow:0 0 25px #e7c27075; } }
+.qb-delete-log { width:34px; min-height:34px; display:grid; place-items:center; color:#f8a5aa; border:1px solid #65424d; border-radius:8px; background:#291d2a; flex:none; cursor:pointer; }
+.qb-delete-log:hover { background:#482731; }
+.qb-delete-log:disabled { opacity:.5; cursor:not-allowed; }
+.qb-add-exercise { display:flex; align-items:center; justify-content:center; gap:6px; color:#f2e7ff; background:#523c82; border:1px solid #9475d2; border-radius:9px; font-size:13px; font-weight:800; padding:10px 12px; min-height:42px; cursor:pointer; }
+.qb-today-extra-top { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; background:#1b1a2a; border:1px solid #40354e; border-radius:12px; }
+.qb-today-extra-top > div { display:grid; gap:4px; min-width:0; }
+.qb-today-extra-top strong { font-size:14px; } .qb-today-extra-top small { font-size:11px; color:#b0a7c6; }
+.qb-import-routine { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; }
+.qb-picker-panel { display:grid; gap:12px; padding:12px; border:1px solid #655184; border-radius:14px; background:#141522; animation:qb-pop-in .22s ease-out; }
+.qb-picker-title { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.qb-picker-title h4 { font-weight:800; font-size:15px; color:#e2d3ff; }
+.qb-picker-title button { padding:6px; color:#c9b5ee; cursor:pointer; }
+.qb-picker { display:grid; gap:10px; min-width:0; }
+.qb-picker-search { display:flex; align-items:center; gap:8px; color:#b6a1eb; border:1px solid #4d415e; border-radius:11px; background:#11121f; padding:0 10px; }
+.qb-picker-search input { width:100%; min-width:0; padding:12px 0; border:0; background:transparent; font-size:16px; color:#ece5f9; outline:none; }
+.qb-picker-search:focus-within { border-color:#a890f4; }
+.qb-muscle-chips { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.qb-muscle-chips button { display:flex; align-items:center; justify-content:space-between; gap:3px; min-width:0; min-height:37px; padding:6px 8px; font-size:11px; font-weight:700; color:#bfb3d1; background:#242033; border:1px solid #413650; border-radius:9px; cursor:pointer; transition:background .18s,border-color .18s,transform .12s; }
+.qb-muscle-chips button small { font-size:10px; color:#9e93b4; }
+.qb-muscle-chips button[aria-pressed=true] { background:#4a3471; color:#f1e5ff; border-color:#ad8af0; }
+.qb-muscle-chips button[aria-pressed=true] small { color:#d9c6ff; }
+.qb-muscle-chips button:active,.qb-exercise-option:active,.qb-add-exercise:active { transform:scale(.97); }
+.qb-picker-count { display:flex; justify-content:space-between; align-items:center; color:#aaa0bb; font-size:11px; gap:5px; }
+.qb-picker-count strong { color:#c6adff; }
+.qb-picker-list { display:grid; gap:7px; max-height:330px; overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+.qb-exercise-option { display:flex; width:100%; align-items:center; text-align:left; gap:9px; padding:10px; border-radius:11px; background:#191a29; border:1px solid #3a334b; cursor:pointer; transition:transform .15s,background .18s,border-color .18s; }
+.qb-exercise-option.qb-selected-exercise { background:#33264c; border-color:#a98af1; }
+.qb-exercise-name { flex:1; min-width:0; display:grid; gap:4px; } 
+.qb-exercise-name strong { font-size:13px; line-height:1.3; color:#f0e9ff; } .qb-exercise-name small { font-size:10px; line-height:1.4; color:#b4a8c7; }
+.qb-picker-check { width:29px; height:29px; display:grid; place-items:center; flex:none; border:1px solid #665183; border-radius:8px; color:#c9b5f4; }
+.qb-selected-exercise .qb-picker-check { color:#1b1630; background:#c9afff; border-color:#c9afff; }
+.qb-picker-save { margin-top:0; display:flex; align-items:center; justify-content:space-between; }
+.qb-training-log .qb-quest-submit { display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; }
+.qb-training-log .qb-quest-submit span { white-space:nowrap; font-size:12px; }
+.qb-log-entry { display:flex; align-items:center; gap:7px; padding:9px; border:1px solid #3b354c; background:#201c30; border-radius:9px; font-size:11px; }
+.qb-log-entry > svg { flex:none; color:#b8f18b; }
+.qb-log-entry > div { flex:1; min-width:0; display:grid; gap:3px; }
+.qb-log-entry strong { font-size:12px; } .qb-log-entry small { color:#aca3bc; }
+.qb-log-entry > span { color:#d3b8ff; font-size:11px; font-weight:800; white-space:nowrap; }
+.qb-exercise-toggle > .qb-daily-xp { flex:none; color:#c8b6ff; font-size:11px; }
+@media(max-width:365px) { .qb-muscle-chips button { padding:5px 4px; font-size:10px; } .qb-xp-emblem { width:31px; height:31px; } .qb-xp-top { gap:5px; } .qb-xp-numbers strong { font-size:12px; } .qb-xp-label strong { font-size:14px; } }
+@media(prefers-reduced-motion:reduce) { .qb-xp-track i,.qb-exercise-option,.qb-muscle-chips button { transition:none; } .qb-xp-toast,.qb-xp-levelup,.qb-picker-panel { animation:none; } }

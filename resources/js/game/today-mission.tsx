@@ -1,8 +1,9 @@
-import { CheckCircle2, ChevronDown, Dumbbell, Image, Trophy } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Dumbbell, Image, Trash2, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { playGameSound } from './game-sound';
 import { GameError, gameRequest } from './http';
-import type { DailyMissionsResponse, MissionResponse, MissionReward, MissionSummary, PlayerProgress, SetInput, SetResponse, TodayResponse, Unit } from './types';
+import type { AvatarAppearance, DailyMissionsResponse, MissionResponse, MissionReward, MissionSummary, PlayerProgress, SetCorrection, SetInput, SetResponse, TodayResponse, Unit } from './types';
 
 type CardProps = {
     mission: MissionSummary;
@@ -12,9 +13,10 @@ type CardProps = {
     toggle: () => void;
     save: (mission: MissionSummary, input: SetInput) => Promise<SetResponse>;
     refresh: () => Promise<void>;
+    remove: (mission: MissionSummary, setId: number) => Promise<void>;
 };
 
-function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardProps) {
+function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove }: CardProps) {
     const last = mission.session?.sets.at(-1);
     const [weight, setWeight] = useState(last && last.unit === unit ? last.load : '');
     const [reps, setReps] = useState(last ? String(last.reps) : '');
@@ -30,6 +32,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (busy || (!pending && !valid)) return;
+        playGameSound('select');
         const input = pending ?? {
             request_id: crypto.randomUUID(),
             position: mission.sets_done + 1,
@@ -53,6 +56,19 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
                     ? 'Tu sesión caducó. Recarga e inicia sesión para comprobar tu progreso.'
                     : 'No se confirmó el guardado. Reintenta para comprobar la misma serie sin duplicarla.');
             }
+        }
+    }
+
+    async function removeRecorded(setId: number) {
+        if (busy || pending || !window.confirm('¿Eliminar esta serie y ajustar la experiencia?')) return;
+        playGameSound('select');
+        setError('');
+        try {
+            await remove(mission, setId);
+            setReward(null);
+        } catch {
+            setError('No pudimos confirmar la eliminación. Actualiza e inténtalo otra vez.');
+            await refresh();
         }
     }
 
@@ -85,7 +101,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
                 <div className="qb-quest-progress-label"><strong>Series registradas</strong><span>{mission.sets_done}/{mission.target_sets}</span></div>
                 <div className="qb-quest-sets">
                     {mission.session?.sets.map((set) => (
-                        <div className="qb-quest-set" key={set.id}><CheckCircle2 size={17}/><span>Serie {set.position}</span><strong>{set.load} {set.unit} × {set.reps} reps</strong></div>
+                        <div className="qb-quest-set" key={set.id}><CheckCircle2 size={17}/><span>Serie {set.position}</span><strong>{set.load} {set.unit} × {set.reps} reps</strong><button type="button" className="qb-delete-log" aria-label={'Eliminar serie ' + set.position} disabled={busy || !!pending} onClick={() => void removeRecorded(set.id)}><Trash2 size={16}/></button></div>
                     ))}
                 </div>
                 {complete ? (
@@ -102,7 +118,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
                             <label>Repeticiones<input type="number" inputMode="numeric" min="1" max="10000" step="1" placeholder="10" value={reps} disabled={busy || !!pending} onChange={(e) => setReps(e.target.value)}/></label>
                         </div>
                         <button className="qb-quest-submit" type="submit" disabled={busy || (!pending && !valid)}>
-                            {busy ? 'Guardando…' : pending ? 'Reintentar guardado' : `Registrar serie ${mission.sets_done + 1}`}
+                            {busy ? 'Guardando…' : pending ? 'Reintentar guardado' : `Registrar serie ${mission.sets_done + 1} · +${Math.floor(mission.xp_reward * (mission.sets_done + 1) / mission.target_sets) - Math.floor(mission.xp_reward * mission.sets_done / mission.target_sets)} XP`}
                         </button>
                     </form>
                 )}
@@ -113,9 +129,8 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
     );
 }
 
-export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdated: (reward: MissionReward | null) => void }) {
+export default function TodayMission({ unit, onProgress, onUpdated, onAppearance, revision }: { unit: Unit; onProgress: (progress: PlayerProgress, delta?: number) => void; onUpdated: (reward: MissionReward | null) => void; onAppearance: (avatar: AvatarAppearance) => void; revision: number }) {
     const [missions, setMissions] = useState<MissionSummary[]>([]);
-    const [progress, setProgress] = useState<PlayerProgress | null>(null);
     const [expanded, setExpanded] = useState<number | null>(null);
     const [busy, setBusy] = useState(true);
     const [message, setMessage] = useState('');
@@ -134,7 +149,7 @@ export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdate
                 ? await gameRequest<DailyMissionsResponse>('/juego/misiones/hoy', 'POST')
                 : today;
             setMissions(result.missions);
-            setProgress(result.progress);
+            onProgress(result.progress);
             setExpanded((current) => result.missions.some((m) => m.id === current) ? current : null);
         } catch (error) {
             setMessage(error instanceof GameError && error.status === 503
@@ -144,14 +159,14 @@ export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdate
             running.current = false;
             setBusy(false);
         }
-    }, []);
+    }, [onProgress]);
 
     useEffect(() => {
         void load();
         const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
         document.addEventListener('visibilitychange', onVisible);
         return () => document.removeEventListener('visibilitychange', onVisible);
-    }, [load]);
+    }, [load, revision]);
 
     useEffect(() => {
         const first = missions[0];
@@ -172,9 +187,25 @@ export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdate
             if (!session) throw new GameError(409, 'No hay una sesión disponible.');
             const result = await gameRequest<SetResponse>(`/juego/sesiones/${session.id}/series`, 'POST', input);
             setMissions((current) => current.map((item) => item.id === result.mission.id ? result.mission : item));
-            setProgress(result.progress);
+            onProgress(result.progress, result.xp_delta);
             onUpdated(result.replayed ? null : result.reward);
             return result;
+        } finally {
+            running.current = false;
+            setBusy(false);
+        }
+    }
+
+    async function remove(mission: MissionSummary, setId: number) {
+        if (running.current || !mission.session) return;
+        running.current = true;
+        setBusy(true);
+        try {
+            const result = await gameRequest<SetCorrection>('/juego/sesiones/' + mission.session.id + '/series/' + setId, 'DELETE');
+            setMissions((current) => current.map((item) => item.id === result.mission.id ? result.mission : item));
+            onProgress(result.progress, result.xp_delta);
+            onAppearance(result.avatar);
+            onUpdated(null);
         } finally {
             running.current = false;
             setBusy(false);
@@ -184,15 +215,11 @@ export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdate
     return (
         <section className="qb-next">
             <div className="qb-panel-heading"><Dumbbell size={20}/><span>Misiones de hoy</span></div>
-            {progress && <div className="qb-quest-level">
-                <div><strong>Nivel {progress.level}</strong><span>{progress.level_xp}/{progress.next_level_cost} XP · Fuerza {progress.strength}</span></div>
-                <progress aria-label="Experiencia del nivel" value={progress.level_xp} max={progress.next_level_cost}/>
-            </div>}
             {!!missions.length && <p className="qb-quest-day-count">{missions.filter((m) => m.status === 'completed').length}/{missions.length} completadas</p>}
             <div className="qb-daily-list">
                 {missions.map((mission) => <MissionCard key={mission.id} mission={mission} open={expanded === mission.id}
-                    busy={busy} unit={unit} toggle={() => setExpanded((id) => id === mission.id ? null : mission.id)}
-                    save={save} refresh={load}/>)}
+                    busy={busy} unit={unit} toggle={() => { playGameSound('select'); setExpanded((id) => id === mission.id ? null : mission.id); }}
+                    save={save} refresh={load} remove={remove}/>)}
             </div>
             {!missions.length && busy && <p role="status">Cargando misiones…</p>}
             {message && <div className="qb-alert" role="alert">{message} <button type="button" disabled={busy} onClick={() => void load()}>Actualizar</button></div>}

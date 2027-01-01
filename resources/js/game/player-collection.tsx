@@ -1,12 +1,14 @@
-import { Backpack, CalendarDays, Check, Dumbbell, HeartPulse, Move, LockKeyhole, Medal, RefreshCw, Trophy, Zap } from 'lucide-react';
+import { Backpack, CalendarDays, Check, Dumbbell, HeartPulse, Move, LockKeyhole, Medal, RefreshCw, Trash2, Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { playGameSound } from './game-sound';
 import { gameRequest, GameError } from './http';
-import type { AvatarAppearance, EquipmentResponse, InventoryItem, ProgressResponse } from './types';
+import type { AvatarAppearance, EquipmentResponse, InventoryItem, MissionHistory, PlayerProgress, ProgressResponse, SetCorrection } from './types';
 
 type Props = {
     view: 'today' | 'inventory' | 'progress';
     revision: number;
     onAppearance: (avatar: AvatarAppearance) => void;
+    onProgress: (progress: PlayerProgress, delta?: number) => void;
 };
 
 const statuses = { available: 'Disponible', in_progress: 'En curso', completed: 'Completada', expired: 'Vencida' };
@@ -15,7 +17,7 @@ function localDate(date: string) {
     return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 }
 
-export default function PlayerCollection({ view, revision, onAppearance }: Props) {
+export default function PlayerCollection({ view, revision, onAppearance, onProgress }: Props) {
     const [data, setData] = useState<ProgressResponse | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -30,13 +32,14 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
             const result = await gameRequest<ProgressResponse>('/juego/progreso');
             setData(result);
             onAppearance(result.avatar);
+            onProgress(result.progress);
         } catch {
             setError('No pudimos cargar tus recompensas. Reintenta.');
         } finally {
             running.current = false;
             setBusy(false);
         }
-    }, [onAppearance]);
+    }, [onAppearance, onProgress]);
 
     useEffect(() => {
         if (view === 'today') return;
@@ -48,6 +51,7 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
 
     async function toggle(item: InventoryItem) {
         if (running.current || !item.owned) return;
+        playGameSound('select');
         running.current = true;
         setBusy(true);
         setError('');
@@ -70,6 +74,23 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
             running.current = false;
             setBusy(false);
         }
+    }
+
+    async function removeSet(mission: MissionHistory, setId: number) {
+        if (running.current || !mission.session || !window.confirm('¿Eliminar esta serie del historial y ajustar la experiencia?')) return;
+        playGameSound('select');
+        running.current = true;
+        setBusy(true);
+        setError('');
+        try {
+            const result = await gameRequest<SetCorrection>('/juego/sesiones/' + mission.session.id + '/series/' + setId, 'DELETE');
+            onProgress(result.progress, result.xp_delta);
+            onAppearance(result.avatar);
+            const refreshed = await gameRequest<ProgressResponse>('/juego/progreso');
+            setData(refreshed);
+            onAppearance(refreshed.avatar);
+        } catch { setError('No se pudo confirmar la eliminación. Actualiza para comprobar el historial.'); }
+        finally { running.current = false; setBusy(false); }
     }
 
     if (view === 'today') return null;
@@ -108,7 +129,7 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
                     <div className="qb-rpg-level"><Zap size={22}/><div><small>{data.progress.rank} · Nivel</small><strong>{data.progress.level}</strong></div>
                         <div className="qb-rpg-meter"><span>{data.progress.level_xp}/{data.progress.next_level_cost} XP</span><progress aria-label="Experiencia del nivel" value={data.progress.level_xp} max={data.progress.next_level_cost}/></div>
                     </div>
-                    <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza</span><strong>{data.progress.strength}</strong></div>
+                    <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza · {data.progress.extra_sets} series extra</span><strong>{data.progress.strength}</strong></div>
                     <div className="qb-rpg-stat"><HeartPulse size={18}/><span>Resistencia · {data.progress.cardio_minutes} min</span><strong>{data.progress.resistance}</strong></div>
                     <div className="qb-rpg-stat"><Move size={18}/><span>Agilidad · {data.progress.agility_minutes} min</span><strong>{data.progress.agility}</strong></div>
                     <div className="qb-rpg-stat"><Move size={18}/><span>Flexibilidad · {data.progress.mobility_minutes} min</span><strong>{data.progress.flexibility}</strong></div>
@@ -138,7 +159,7 @@ export default function PlayerCollection({ view, revision, onAppearance }: Props
                     {data.history.map((mission) => <details className="qb-history-card" key={mission.id}>
                         <summary><div><strong>{mission.title}</strong><small>{localDate(mission.local_date)} · {statuses[mission.status]}</small></div>
                             <span>{mission.sets_done}/{mission.target_sets} series{mission.xp_earned > 0 ? ` · +${mission.xp_earned} XP` : ''}</span></summary>
-                        {!!mission.session?.sets.length ? mission.session.sets.map((set) => <div className="qb-quest-set" key={set.id}><span>Serie {set.position}</span><strong>{set.load} {set.unit} × {set.reps} reps</strong></div>) : <p className="qb-collection-caption">Sin series guardadas.</p>}
+                        {!!mission.session?.sets.length ? mission.session.sets.map((set) => <div className="qb-quest-set" key={set.id}><span>Serie {set.position}</span><strong>{set.load} {set.unit} × {set.reps} reps</strong><button type="button" className="qb-delete-log" disabled={busy} aria-label={'Eliminar serie ' + set.position} onClick={() => void removeSet(mission, set.id)}><Trash2 size={16}/></button></div>) : <p className="qb-collection-caption">Sin series guardadas.</p>}
                     </details>)}
                 </div>
             </>}

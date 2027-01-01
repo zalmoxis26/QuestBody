@@ -31,10 +31,10 @@ export type MissionSummary = {
     exercise: { code: string; name: string; instructions: string; equipment: string; muscle_group: string; image_key: string; image_alt: string };
     session: { id: number; sets: { id: number; position: number; reps: number; load: string; unit: Unit }[] } | null;
 };
-export type PlayerProgress = { total_xp: number; level: number; level_xp: number; next_level_cost: number; strength: number; resistance: number; agility: number; flexibility: number; consistency: number; cardio_minutes: number; agility_minutes: number; mobility_minutes: number; rank: string; completed_missions: number };
+export type PlayerProgress = { total_xp: number; level: number; level_xp: number; next_level_cost: number; strength: number; resistance: number; agility: number; flexibility: number; consistency: number; cardio_minutes: number; agility_minutes: number; mobility_minutes: number; rank: string; completed_missions: number; extra_sets: number; activity_xp: number };
 export type SetInput = { request_id: string; position: number; reps: number; load: string; unit: Unit };
 export type MissionReward = { xp: number; strength: number; achievement: string | null; item: string | null };
-export type SetResponse = { replayed: boolean; mission: MissionSummary; progress: PlayerProgress; reward: MissionReward | null };
+export type SetResponse = { replayed: boolean; mission: MissionSummary; progress: PlayerProgress; reward: MissionReward | null; xp_delta: number };
 export type TodayResponse = { server_time: string; local_date: string; expires_at: string; missions: MissionSummary[]; progress: PlayerProgress };
 export type MissionResponse = { mission: MissionSummary };
 
@@ -54,6 +54,11 @@ export type TrainingResponse = {
     weekday: number;
     local_date: string;
     catalog: TrainingExercise[];
-    activities: { id: number; local_date: string; minutes: number; category: TrainingCategory; name: string }[];
+    activities: ActivityRecord[];
+    today: string[];
 };
 export type MilestoneBadge = { code: string; name: string; criterion: string; unlocked: boolean; earned_at: string | null };
+
+export type ActivityRecord = { id: number; local_date: string; minutes: number; reps: number | null; load: string | number | null; unit: Unit | null; category: TrainingCategory; exercise_code: string; name: string; xp: number };
+export type ProgressChange = { progress: PlayerProgress; xp_delta: number };
+export type SetCorrection = ProgressChange & { mission: MissionSummary; avatar: AvatarAppearance };

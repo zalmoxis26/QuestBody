@@ -1,14 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Backpack, CalendarDays, Check, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
 import AvatarViewer from '@/game/avatar-viewer';
 import TodayMission from '@/game/today-mission';
 import PlayerCollection from '@/game/player-collection';
 import Training from '@/game/training';
+import ProgressHud, { type XpNotice } from '@/game/progress-hud';
+import { playGameSound } from '@/game/game-sound';
 import { GameError, gameRequest } from '@/game/http';
-import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, SavedProfile } from '@/game/types';
+import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, PlayerProgress, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
 
 const goals = [
@@ -26,10 +28,30 @@ type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppe
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const [activeTab, setActiveTab] = useState<'today' | 'training' | 'inventory' | 'progress'>('today');
-    const [trainingOpened, setTrainingOpened] = useState(false);
     const [celebration, setCelebration] = useState(0);
     const [collectionVersion, setCollectionVersion] = useState(0);
     const [appearance, setAppearance] = useState(avatar);
+    const [progress, setProgress] = useState<PlayerProgress | null>(null);
+    const previousProgress = useRef<PlayerProgress | null>(null);
+    const noticeCounter = useRef(0);
+    const [xpNotice, setXpNotice] = useState<XpNotice | null>(null);
+    const [missionRevision, setMissionRevision] = useState(0);
+    const updateProgress = useCallback((next: PlayerProgress, delta = 0) => {
+        const previous = previousProgress.current;
+        previousProgress.current = next;
+        setProgress(next);
+        if (delta !== 0) {
+            const levelUp = delta > 0 && previous !== null && next.level > previous.level;
+            setXpNotice({ id: ++noticeCounter.current, delta, levelUp });
+            playGameSound(levelUp ? 'level' : delta > 0 ? 'save' : 'remove');
+            if (levelUp) setCelebration(Date.now());
+            setCollectionVersion((value) => value + 1);
+        }
+    }, []);
+    const updateFromHistory = useCallback((next: PlayerProgress, delta = 0) => {
+        updateProgress(next, delta);
+        if (delta !== 0) setMissionRevision((value) => value + 1);
+    }, [updateProgress]);
     const [editing, setEditing] = useState(step === 'profile');
     const [editingAvatar, setEditingAvatar] = useState(false);
     const showAvatar = !editing && (step === 'avatar' || editingAvatar);
@@ -130,13 +152,14 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                         </div>
                         <nav className="qb-game-tabs" aria-label="Secciones del juego">
                             {([{ key: 'today', label: 'Hoy', icon: Dumbbell }, { key: 'training', label: 'Entrenar', icon: CalendarDays }, { key: 'inventory', label: 'Inventario', icon: Backpack }, { key: 'progress', label: 'Progreso', icon: Trophy }] as const).map(({ key, label, icon: Icon }) => (
-                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => { setActiveTab(key); if (key === 'training') setTrainingOpened(true); }}
+                                <button type="button" key={key} aria-pressed={activeTab === key} onClick={() => { playGameSound('select'); setActiveTab(key); }}
                                     className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
                             ))}
                         </nav>
-                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onUpdated={(reward) => { setCollectionVersion((value) => value + 1); if (reward) setCelebration(Date.now()); }} /></div>
-                        {trainingOpened && <div hidden={activeTab !== 'training'}><Training onRecorded={() => setCollectionVersion((value) => value + 1)}/></div>}
-                        <PlayerCollection view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance}/>
+                        <ProgressHud progress={progress} notice={xpNotice}/>
+                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onUpdated={(reward) => { if (reward) setCelebration(Date.now()); }} /></div>
+                        <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress}/></div>
+                        <PlayerCollection view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                     </>}
                 </section>
             </main>
