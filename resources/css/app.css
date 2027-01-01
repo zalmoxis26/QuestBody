@@ -478,3 +478,6 @@
 .qb-exercise-toggle > .qb-daily-xp { flex:none; color:#c8b6ff; font-size:11px; }
 @media(max-width:365px) { .qb-muscle-chips button { padding:5px 4px; font-size:10px; } .qb-xp-emblem { width:31px; height:31px; } .qb-xp-top { gap:5px; } .qb-xp-numbers strong { font-size:12px; } .qb-xp-label strong { font-size:14px; } }
 @media(prefers-reduced-motion:reduce) { .qb-xp-track i,.qb-exercise-option,.qb-muscle-chips button { transition:none; } .qb-xp-toast,.qb-xp-levelup,.qb-picker-panel { animation:none; } }
+
+.qb-medals-scroll { max-height:350px; overflow-y:auto; overscroll-behavior:contain; padding:0 5px 8px 0; border-radius:12px; scrollbar-width:thin; scrollbar-color:#8d72c4 #211c30; }
+.qb-medals-scroll:focus-visible { outline:2px solid #bca0ff; outline-offset:3px; }

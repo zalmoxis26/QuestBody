@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\DB;
 
 class TrainingProgress
 {
-    // A daily mission still pays its assigned reward in total, spread across its sets.
+    // Daily missions award their full reward upon completion.
     public static function missionXp(int $reward, int $target, int $done): int
     {
-        return intdiv($reward * min($done, max(1, $target)), max(1, $target));
+        return $done >= $target && $target > 0 ? $reward : 0;
     }
 
     public static function activityXp(string $category, int $minutes): int
@@ -40,7 +40,7 @@ class TrainingProgress
         $remaining = $total;
         $level = 1;
         $cost = 100;
-        while ($remaining >= $cost) {
+        while ($level < 50 && $remaining >= $cost) {
             $remaining -= $cost;
             $level++;
             $cost += 50;
@@ -53,6 +53,10 @@ class TrainingProgress
             ->join('exercise_sets as s', 's.workout_session_id', '=', 'w.id')
             ->where('m.player_id', $player->id)->distinct()->pluck('m.local_date')
             ->merge((clone $activities)->distinct()->pluck('local_date'))->unique()->count();
+
+        if ($level === 50) {
+            $remaining = $cost;
+        }
 
         return [
             'total_xp' => $total,

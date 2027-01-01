@@ -70,7 +70,7 @@ La zona se confirma en la interfaz y deja de ser editable cuando existe una misi
 
 ## Rutina semanal y biblioteca
 
-La lista de ejercicios de Hoy es independiente de las tres misiones y se puede editar por grupo muscular con búsqueda. Cada serie de misión acredita su parte de los 60 XP; cada serie extra 10 XP y cada minuto de cardio, movilidad o coordinación 1 XP (máximo 60 por registro). Se puede eliminar una serie o actividad y se recalculan XP y recompensas. Los sonidos se pueden silenciar desde la barra de experiencia.
+La lista de ejercicios de Hoy es independiente de las tres misiones y se puede editar por grupo muscular con búsqueda. Cada misión diaria completada acredita 60 XP; cada serie extra 10 XP y cada minuto de cardio, movilidad o coordinación 1 XP (máximo 60 por registro). Se puede eliminar una serie o actividad y se recalculan XP y recompensas. Los sonidos se pueden silenciar desde la barra de experiencia. El nivel máximo es 50; el XP total sigue acumulándose.
 
 En Entrenar se puede editar y guardar un calendario de lunes a domingo, dejando días libres. El ejemplo se puede restaurar; la rutina no modifica las tres misiones de Hoy. La biblioteca permite buscar y filtrar 33 ejercicios por categoría y consultar instrucciones y alternativas. Las actividades de cardio, movilidad y coordinación se registran por minutos; cada 10 minutos acumulados suma un punto RPG de su tipo, con XP adicional según la duración. Constancia cuenta días distintos de actividad. Progreso muestra rangos y nuevas medallas, incluyendo creación de avatar.
 

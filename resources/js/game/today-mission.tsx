@@ -118,7 +118,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
                             <label>Repeticiones<input type="number" inputMode="numeric" min="1" max="10000" step="1" placeholder="10" value={reps} disabled={busy || !!pending} onChange={(e) => setReps(e.target.value)}/></label>
                         </div>
                         <button className="qb-quest-submit" type="submit" disabled={busy || (!pending && !valid)}>
-                            {busy ? 'Guardando…' : pending ? 'Reintentar guardado' : `Registrar serie ${mission.sets_done + 1} · +${Math.floor(mission.xp_reward * (mission.sets_done + 1) / mission.target_sets) - Math.floor(mission.xp_reward * mission.sets_done / mission.target_sets)} XP`}
+                            {busy ? 'Guardando…' : pending ? 'Reintentar guardado' : `Registrar serie ${mission.sets_done + 1}`}
                         </button>
                     </form>
                 )}

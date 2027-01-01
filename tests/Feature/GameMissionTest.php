@@ -122,7 +122,7 @@ class GameMissionTest extends TestCase
         $this->postJson($url, array_replace($input, ['unit' => 'x']))->assertUnprocessable();
         $this->postJson($url, $input + ['xp_reward' => 9000])->assertUnprocessable();
         $this->postJson($url, $input)->assertCreated()->assertJsonPath('mission.sets_done', 1)
-            ->assertJsonPath('progress.total_xp', 20)->assertJsonPath('xp_delta', 20)->assertJsonPath('reward', null);
+            ->assertJsonPath('progress.total_xp', 0)->assertJsonPath('xp_delta', 0)->assertJsonPath('reward', null);
         $this->postJson($url, $input)->assertOk()->assertJsonPath('replayed', true);
         $this->postJson($url, array_replace($input, ['reps' => 11]))->assertConflict();
         $this->postJson($url, array_replace($input, ['request_id' => (string) Str::uuid()]))->assertConflict();
@@ -130,7 +130,7 @@ class GameMissionTest extends TestCase
         $input['request_id'] = (string) Str::uuid();
         $this->postJson($url, $input)->assertCreated()->assertJsonPath('mission.sets_done', 2);
         $this->getJson('/juego/hoy')->assertOk()->assertJsonPath('missions.0.sets_done', 2)
-            ->assertJsonPath('missions.1.sets_done', 0)->assertJsonPath('progress.total_xp', 40);
+            ->assertJsonPath('missions.1.sets_done', 0)->assertJsonPath('progress.total_xp', 0);
         $input['position'] = 3;
         $input['request_id'] = (string) Str::uuid();
         Achievement::where('code', 'first_iron')->delete();
@@ -178,10 +178,10 @@ class GameMissionTest extends TestCase
         foreach ([1, 2, 3] as $position) {
             $input = ['request_id' => (string) Str::uuid(), 'position' => $position, 'reps' => 10, 'load' => '20', 'unit' => 'kg'];
             $inputs[] = $input;
-            $ids[] = $this->postJson($url, $input)->assertCreated()->assertJsonPath('xp_delta', 20)->json('set.id');
+            $ids[] = $this->postJson($url, $input)->assertCreated()->assertJsonPath('xp_delta', $position === 3 ? 60 : 0)->json('set.id');
         }
         $this->deleteJson($url.'/'.$ids[1])->assertOk()
-            ->assertJsonPath('xp_delta', -20)->assertJsonPath('progress.total_xp', 40)
+            ->assertJsonPath('xp_delta', -60)->assertJsonPath('progress.total_xp', 0)
             ->assertJsonPath('progress.strength', 0)->assertJsonPath('mission.status', 'in_progress')
             ->assertJsonPath('mission.session.sets.1.position', 2);
         $this->assertDatabaseCount('xp_transactions', 0);

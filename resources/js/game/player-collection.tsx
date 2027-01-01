@@ -127,7 +127,7 @@ export default function PlayerCollection({ view, revision, onAppearance, onProgr
             {data && view === 'progress' && <>
                 <div className="qb-rpg-stats">
                     <div className="qb-rpg-level"><Zap size={22}/><div><small>{data.progress.rank} · Nivel</small><strong>{data.progress.level}</strong></div>
-                        <div className="qb-rpg-meter"><span>{data.progress.level_xp}/{data.progress.next_level_cost} XP</span><progress aria-label="Experiencia del nivel" value={data.progress.level_xp} max={data.progress.next_level_cost}/></div>
+                        <div className="qb-rpg-meter"><span>{data.progress.level === 50 ? 'Nivel máximo' : data.progress.level_xp + '/' + data.progress.next_level_cost + ' XP'}</span><progress aria-label="Experiencia del nivel" value={data.progress.level_xp} max={data.progress.next_level_cost}/></div>
                     </div>
                     <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza · {data.progress.extra_sets} series extra</span><strong>{data.progress.strength}</strong></div>
                     <div className="qb-rpg-stat"><HeartPulse size={18}/><span>Resistencia · {data.progress.cardio_minutes} min</span><strong>{data.progress.resistance}</strong></div>
@@ -138,6 +138,7 @@ export default function PlayerCollection({ view, revision, onAppearance, onProgr
                     <div className="qb-rpg-stat"><Trophy size={18}/><span>Misiones completadas</span><strong>{data.completed_missions}</strong></div>
                 </div>
                 <div className="qb-collection-subheading"><h4>Medallas</h4><span>{data.achievements.filter((a) => a.unlocked).length + data.badges.filter((a) => a.unlocked).length}/{data.achievements.length + data.badges.length}</span></div>
+                <div className="qb-medals-scroll" role="region" aria-label="Vitrina de medallas" tabIndex={0}>
                 <div className="qb-collection-list">
                     {data.achievements.map((achievement) => <article key={achievement.code} className={'qb-loot-card qb-medal-card' + (achievement.unlocked ? ' qb-medal-unlocked' : '')}>
                         <div className="qb-medal-art" aria-hidden="true"><Medal size={33}/>{!achievement.unlocked && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}</div>
@@ -152,6 +153,7 @@ export default function PlayerCollection({ view, revision, onAppearance, onProgr
                         <div className="qb-loot-info"><strong>{badge.name}</strong><small>{badge.criterion}</small><span className="qb-collection-caption">{badge.unlocked ? 'Desbloqueada' : 'Por desbloquear'}</span></div>
                         {badge.unlocked && <Check size={19} className="qb-loot-equipped"/>}
                     </article>)}
+                </div>
                 </div>
                 <div className="qb-collection-subheading"><h4>Historial reciente</h4></div>
                 {!data.history.length && <p className="qb-muted">Aún no tienes misiones registradas.</p>}
