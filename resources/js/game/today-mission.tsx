@@ -113,7 +113,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh }: CardP
     );
 }
 
-export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdated: () => void }) {
+export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdated: (reward: MissionReward | null) => void }) {
     const [missions, setMissions] = useState<MissionSummary[]>([]);
     const [progress, setProgress] = useState<PlayerProgress | null>(null);
     const [expanded, setExpanded] = useState<number | null>(null);
@@ -173,7 +173,7 @@ export default function TodayMission({ unit, onUpdated }: { unit: Unit; onUpdate
             const result = await gameRequest<SetResponse>(`/juego/sesiones/${session.id}/series`, 'POST', input);
             setMissions((current) => current.map((item) => item.id === result.mission.id ? result.mission : item));
             setProgress(result.progress);
-            onUpdated();
+            onUpdated(result.replayed ? null : result.reward);
             return result;
         } finally {
             running.current = false;

@@ -356,3 +356,19 @@
 .qb-history-card summary > span { font-size:11px; color:#cbb4ff; text-align:right; }
 .qb-history-card .qb-quest-set,.qb-history-card > p { margin-top:7px; }
 @media(max-width:365px) { .qb-loot-card { grid-template-columns:48px minmax(0,1fr); } .qb-loot-art,.qb-medal-art {height:48px;} .qb-loot-button {grid-column:1 / -1;} }
+
+/* Three.js character: fallback portrait occupies the same viewport. */
+.qb-avatar-viewer { margin:20px 0 16px; }
+.qb-viewer-frame { position:relative; height:clamp(305px,84vw,390px); border:1px solid #443757; background:#171729; border-radius:18px; overflow:hidden; isolation:isolate; }
+.qb-viewer-fallback { position:absolute; inset:0; }
+.qb-viewer-fallback .qb-character-stage { height:100%; margin:0; border:0; border-radius:0; }
+.qb-viewer-render { position:absolute; inset:0; opacity:0; pointer-events:none; }
+.qb-viewer-render.qb-viewer-ready { opacity:1; pointer-events:auto; }
+.qb-scene-host { width:100%; height:100%; }
+.qb-scene-host canvas { display:block; width:100%; height:100%; touch-action:pan-y; cursor:grab; }
+.qb-scene-host canvas:active { cursor:grabbing; }
+.qb-viewer-hint { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); padding:5px 10px; color:#ddd4f4; background:#171325c7; border:1px solid #6a588e; border-radius:99px; font-size:11px; white-space:nowrap; pointer-events:none; }
+.qb-viewer-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.qb-viewer-controls button { display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #504461; border-radius:8px; color:#ded2f9; font-size:12px; cursor:pointer; min-height:38px; }
+.qb-viewer-controls button span { display:flex; }
+.qb-viewer-controls > span { font-size:11px; color:var(--qb-muted); flex:1; }

@@ -85,7 +85,7 @@ La pantalla de entrenamiento debe funcionar con una mano. El usuario podrá guar
 
 - Laravel 13 y PHP 8.4 para autenticación, reglas del juego, validación y persistencia.
 - Kit oficial de Laravel para React 19, TypeScript, Inertia 3, Tailwind CSS y Vite.
-- Three.js para el avatar y el escenario. React Three Fiber 9 lo integra con React 19.
+- Three.js para el avatar y el escenario. La primera escena se integra directamente con React 19 mediante un componente lazy; se puede migrar a React Three Fiber al incorporar el GLB.
 - MySQL para perfiles, rutinas, sesiones, misiones y progreso.
 - S3 o almacenamiento compatible para fotos, videos y modelos 3D GLB.
 
@@ -120,7 +120,9 @@ Una corrección de sesión debe actualizar de forma trazable el historial y los 
 
 **Tercer bloque (B09–B12, F03–F04 parcial):** registro persistente por misión, reintento con UUID, XP y Fuerza calculados en Laravel, primera medalla y objeto en transacción. Tres tarjetas en acordeón, sin imágenes reales, con campos de peso y repeticiones, resumen y barra de nivel. Validado en compilación, TypeScript, SQLite y MySQL mediante [GitHub Actions](https://github.com/zalmoxis26/QuestBody/actions/runs/53067211663). La prueba visual en celular queda pendiente.
 
-**Cuarto bloque (B13–B14, F05):** se añaden inventario, equipamiento de muñecas, medallas, nivel y estadísticas, e historial de hasta 15 misiones con series. El retrato CSS refleja las vendas cuando están equipadas. Las pruebas de aislamiento y persistencia están incorporadas; pendiente validar este bloque en CI y en un celular. B15 y la integración 3D continúan pendientes.
+**Cuarto bloque (B13–B14, F05):** se añaden inventario, equipamiento de muñecas, medallas, nivel y estadísticas, e historial de hasta 15 misiones con series. El retrato CSS refleja las vendas cuando están equipadas. Las pruebas de aislamiento y persistencia están incorporadas; verificado en compilación, TypeScript y las pruebas SQLite/MySQL mediante [GitHub Actions](https://github.com/zalmoxis26/QuestBody/actions/runs/53068426442). Queda pendiente la validación visual en celular.
+
+**Quinto bloque (G01 provisional, G02–G03):** se integra Three.js 0.180.0 directamente en React mediante carga diferida. Atleta original procedural de bajo costo, gimnasio, cámara, giro táctil y con teclado, colores de piel/camiseta, vendas en las muñecas, reposo y celebración por recompensa recién confirmada. Incluye selector 2D/3D, reducción de movimiento, renderizado limitado y retorno al retrato ante errores. El GLB con esqueleto y animaciones dedicado sigue pendiente; no se ha dado por cerrada la aceptación visual en dispositivos reales. B15 tiene pruebas automatizadas de los recorridos de backend, pero resta la revisión integral de la matriz y la entrega.
 
 **Resultado esperado:** una persona crea una cuenta, elige su avatar, registra tres series en una o varias visitas y ve su primera recompensa. Puede cerrar sesión y recuperar su personaje, sus series y sus premios al volver.
 
@@ -369,9 +371,9 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 
 ### D. Avatar y escena — Three.js
 
-- [ ] **G01. Preparar los recursos.** Depende de B06. Seleccionar un modelo GLB autorizado con esqueleto, materiales para piel y camiseta, anclajes de muñecas y animaciones de reposo y victoria. Preparar un retrato alternativo con las mismas opciones visibles. **Cierre:** un catálogo relaciona cada clave con sus recursos sin guardar rutas de archivos en el perfil.
-- [ ] **G02. Implementar la escena.** Depende de G01 y F01. Crear el visor con React Three Fiber, cámara, iluminación y gimnasio sencillo. Permitir giro táctil limitado al visor. Aplicar la apariencia recibida y anclar las vendas a ambas muñecas. **Cierre:** al equipar o retirar las vendas, el cambio se ve tras la confirmación de Laravel y se conserva al recargar.
-- [ ] **G03. Integrar animación y recuperación.** Depende de G02 y F05. Cargar la escena después de los controles, limitar resolución y sombras en móvil y pausar en segundo plano. Reproducir la victoria al recibir un premio nuevo. Respetar movimiento reducido. Si WebGL o el GLB fallan, volver al retrato. **Cierre:** la guía, las series y el resumen siguen disponibles al fallar el visor.
+- [ ] **G01. Preparar los recursos.** Prototipo procedural original y retrato alternativo disponibles; GLB con esqueleto pendiente. Depende de B06. Seleccionar un modelo GLB autorizado con esqueleto, materiales para piel y camiseta, anclajes de muñecas y animaciones de reposo y victoria. Preparar un retrato alternativo con las mismas opciones visibles. **Cierre:** un catálogo relaciona cada clave con sus recursos sin guardar rutas de archivos en el perfil.
+- [ ] **G02. Implementar la escena.** Primera implementación con Three.js directo (sin React Three Fiber); falta confirmar en celular. Depende de G01 y F01. Crear el visor con React Three Fiber, cámara, iluminación y gimnasio sencillo. Permitir giro táctil limitado al visor. Aplicar la apariencia recibida y anclar las vendas a ambas muñecas. **Cierre:** al equipar o retirar las vendas, el cambio se ve tras la confirmación de Laravel y se conserva al recargar.
+- [ ] **G03. Integrar animación y recuperación.** Primera implementación de reposo, celebración, pausa y fallback; falta confirmar en celular. Depende de G02 y F05. Cargar la escena después de los controles, limitar resolución y sombras en móvil y pausar en segundo plano. Reproducir la victoria al recibir un premio nuevo. Respetar movimiento reducido. Si WebGL o el GLB fallan, volver al retrato. **Cierre:** la guía, las series y el resumen siguen disponibles al fallar el visor.
 
 ### E. Integración y criterios de entrega
 

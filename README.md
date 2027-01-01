@@ -2,12 +2,13 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Estado:** fase 1, cuarto bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, validados en CI. Inventario, equipamiento, medallas e historial reciente están implementados, pendientes de verificar en este bloque. Ver [PLAN.md](PLAN.md).
+**Estado:** fase 1, quinto bloque en desarrollo. Registro, acceso, perfil y editor de avatar estático implementados. El catálogo inicial y la asignación de tres misiones diarias, el inicio y la recuperación de sesión están implementados. El registro de series en tarjetas desplegables y el motor inicial de premios están implementados, validados en CI. Inventario, equipamiento, medallas e historial reciente están implementados, validados en CI. El visor Three.js original provisional está integrado, con retrato 2D de respaldo. Ver [PLAN.md](PLAN.md).
 
 ## Stack
 
 - PHP 8.4+, Composer 2 y Laravel 13.
 - Starter kit oficial de Laravel para React 19, TypeScript, Inertia 3, Tailwind CSS 4 y Vite (Vite Plus).
+- Three.js 0.180.0, cargado de forma diferida con React. No requiere modelos externos ni CDN.
 - MySQL 8.4 (InnoDB, utf8mb4); SQLite para pruebas y desarrollo rápido.
 - Fortify para acceso por sesión y registro; Wayfinder para las rutas tipadas.
 - Node.js 24 y npm 11 solo en desarrollo o compilación del frontend.
@@ -79,6 +80,10 @@ La migración `2026_12_31_000000_create_questbody_tables.php` contiene las 12 ta
 Las metas positivas, asignaciones únicas por jugador, fecha y plantilla, pago único y UUID/posición por sesión están protegidos por restricciones SQL. Los recursos no se exponen por identificadores hasta que existan sus políticas y operaciones. La finalización transaccional forma parte del registro de series; la comprobación de inventario al equipar se ejecuta en el servidor.
 
 La reversión elimina las tablas en orden inverso de dependencia. `migrate:rollback` puede borrar datos; úsalo solamente en una base desechable. El seeder incorpora el ejercicio `pendulum_squat`, la plantilla `iron_legs`, el objeto `violet_wraps` y la medalla `first_iron` sin crear cuentas. En una base ya existente, ejecuta `php artisan db:seed --force` para añadirlos sin borrar el progreso.
+
+## Avatar 3D
+
+La primera escena usa geometría original procedural con jerarquía de brazos y muñecas, materiales, gimnasio e iluminación. La apariencia y el equipamiento se toman de Laravel, y la celebración se activa solamente después de una recompensa nueva confirmada. El usuario puede girar el personaje arrastrando o con las flechas del teclado, centrarlo o elegir el retrato 2D. Si WebGL no está disponible, se conserva el retrato y las misiones siguen operativas. No hay cambios de esquema. Tras actualizar una copia existente ejecuta `npm ci` y `npm run build`. El modelo GLB definitivo y la verificación móvil física quedan pendientes.
 
 ## Pruebas
 

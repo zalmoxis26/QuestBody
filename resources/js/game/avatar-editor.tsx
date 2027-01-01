@@ -2,6 +2,7 @@ import { ArrowRight, Check, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { GameError, gameRequest } from './http';
+import AvatarViewer from './avatar-viewer';
 import type { AvatarAppearance, AvatarCatalog, AvatarColor, AvatarSelection, SavedAvatar } from './types';
 
 export function AvatarPortrait({ catalog, selection }: { catalog: AvatarCatalog; selection: AvatarSelection & { wrist_item_code?: string | null } }) {
@@ -108,7 +109,8 @@ export default function AvatarEditor({ catalog, avatar, onSaved, onBack }: {
             <div className="qb-panel-heading"><UserRound size={20}/><span>Tu avatar</span></div>
             <h2>{avatar ? 'Personaliza tu personaje' : 'Crea tu personaje'}</h2>
             <p className="qb-muted">Elige tu apariencia inicial. Podrás cambiarla más adelante.</p>
-            <AvatarPortrait catalog={catalog} selection={{ ...selection, wrist_item_code: avatar?.wrist_item_code ?? null }} />
+            <AvatarViewer catalog={catalog} selection={{ ...selection, wrist_item_code: avatar?.wrist_item_code ?? null }}
+                fallback={<AvatarPortrait catalog={catalog} selection={{ ...selection, wrist_item_code: avatar?.wrist_item_code ?? null }}/>}/>
             <form className="qb-avatar-form" onSubmit={save}>
                 <ColorOptions title="Tono de piel" name="skin_key" options={catalog.skins}
                     value={selection.skin_key} disabled={busy}

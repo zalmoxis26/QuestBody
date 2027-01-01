@@ -3,6 +3,7 @@ import { ArrowRight, Backpack, Check, Dumbbell, HeartPulse, LogOut, Shield, Trop
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
+import AvatarViewer from '@/game/avatar-viewer';
 import TodayMission from '@/game/today-mission';
 import PlayerCollection from '@/game/player-collection';
 import { GameError, gameRequest } from '@/game/http';
@@ -24,6 +25,7 @@ type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppe
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const [activeTab, setActiveTab] = useState<'today' | 'inventory' | 'progress'>('today');
+    const [celebration, setCelebration] = useState(0);
     const [collectionVersion, setCollectionVersion] = useState(0);
     const [appearance, setAppearance] = useState(avatar);
     const [editing, setEditing] = useState(step === 'profile');
@@ -117,7 +119,8 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                     ) : <>
                         <div className="qb-panel-heading"><Check size={20}/><span>Personaje creado</span></div>
                         <h2>Bienvenido, {profile?.alias}.</h2>
-                        {appearance && <AvatarPortrait catalog={avatarCatalog} selection={appearance} />}
+                        {appearance && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
+                            fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
                         {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
                         <div className="qb-character-actions">
                             <button type="button" className="qb-secondary" onClick={() => setEditingAvatar(true)}>Editar avatar</button>
@@ -129,7 +132,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                                     className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
                             ))}
                         </nav>
-                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onUpdated={() => setCollectionVersion((value) => value + 1)} /></div>
+                        <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onUpdated={(reward) => { setCollectionVersion((value) => value + 1); if (reward) setCelebration(Date.now()); }} /></div>
                         <PlayerCollection view={activeTab} revision={collectionVersion} onAppearance={setAppearance}/>
                     </>}
                 </section>
