@@ -8,6 +8,7 @@ import { playGameSound } from './game-sound';
 import type { MilestoneBadge, PlayerAchievement } from './types';
 
 const symbols: Record<string, LucideIcon> = {
+    triad: Crown, treasure: Gem, versatile: Orbit,
     first_avatar: Sparkles, first_iron: Dumbbell, first_cardio: Footprints, first_mobility: PersonStanding,
     first_agility: Orbit, three_missions: Target, ten_missions: Swords, missions_50: Flame,
     three_days: CalendarCheck, seven_days: Star, days_30: Mountain, cardio_60: HeartPulse,
@@ -16,6 +17,7 @@ const symbols: Record<string, LucideIcon> = {
 };
 
 const crests: Record<string, [string, string, string, string]> = {
+    Secretas: ['#ffade2', '#bd4592', '#521d56', 'M48 4 61 21 83 21 80 43 92 58 69 69 64 87 48 80 32 87 27 69 4 58 16 43 13 21 35 21Z'],
     Trayectoria: ['#ffcc5f', '#a85b23', '#523217', 'M48 8 59 17 74 16 79 30 90 40 84 54 85 67 70 75 60 85 48 82 36 85 26 75 11 67 12 54 6 40 17 30 22 16 37 17Z'],
     Fuerza: ['#d6adff', '#8551e4', '#321d64', 'M48 8 85 21 82 55Q78 75 48 89Q18 75 14 55L11 21Z'],
     Movimiento: ['#72efe0', '#1aaba8', '#113d50', 'M48 8A40 40 0 1 1 47.99 8Z'],

@@ -60,7 +60,7 @@ final class TrainingJournal
                 'reps' => $reps, 'minutes' => $minutes, 'name' => $row->name,
             ];
             if ($row->kind !== 'warmup') {
-                if ($active !== null ? $run !== $active : ($date < $today || $run !== null)) {
+                if ($active === null || $run !== $active) {
                     $previous[$row->code] = $entry;
                 }
                 $best = $records[$row->code] ?? null;
@@ -113,6 +113,7 @@ final class TrainingJournal
         };
 
         return [
+            'expires_at' => LocalDay::at($player->timezone, $now)->expiresAt->toIso8601String(),
             'local_date' => $today, 'server_time' => $now->toIso8601String(),
             'runs' => array_map($format, array_values($runs)),
             'milestones' => array_reverse($milestones),

@@ -7,7 +7,7 @@ const groups = ['Todos', 'Pecho', 'Espalda', 'Brazos', 'Piernas', 'Hombros', 'Ab
 type Group = typeof groups[number];
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-export function exerciseGroup(exercise: MissionSummary['exercise']): Group {
+export function exerciseGroup(exercise: Pick<MissionSummary['exercise'], 'category' | 'muscle_group'>): Group {
     if (exercise.category === 'cardio') return 'Cardio';
     if (exercise.category === 'mobility') return 'Movilidad';
     if (exercise.category === 'agility') return 'Agilidad';

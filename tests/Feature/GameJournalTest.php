@@ -95,7 +95,7 @@ class GameJournalTest extends TestCase
         $this->postJson($url, $input)->assertOk()->assertJsonPath('xp_delta', 0);
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('days.0.xp', 60)->assertJsonPath('adventure.coins', 6);
         $this->postJson('/juego/aventura', ['action' => 'buy', 'code' => 'nova'])->assertConflict();
-        foreach (['buy','buy','equip'] as $action) {
+        foreach (['buy', 'buy', 'equip'] as $action) {
             $this->postJson('/juego/aventura', ['action' => $action, 'code' => 'mint'])->assertOk()->assertJsonPath('coins', 0);
         }
         $this->putJson("$url/$set", ['minutes' => 15])->assertOk()->assertJsonPath('xp_delta', -60);
@@ -110,6 +110,7 @@ class GameJournalTest extends TestCase
     {
         $this->createCharacter();
         $this->activity('hip_mobility', ['minutes' => 10]);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('previous.hip_mobility.minutes', 10);
         $input = ['action' => 'claim', 'code' => 'bonus:2027-01-04'];
         $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
         $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
@@ -120,6 +121,41 @@ class GameJournalTest extends TestCase
             ->assertOk()->assertJsonPath('coins', 22)->assertJsonPath('streak', 2);
         $this->travel(3)->days();
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.streak', 0);
+    }
+
+    public function test_weekly_and_season_chests_follow_mission_corrections_without_duplicate_payments(): void
+    {
+        $this->createCharacter();
+        $this->putJson('/juego/rutina', ['week' => array_fill(0, 7, ['walking', 'hip_mobility', 'balance'])])->assertOk();
+        for ($day = 0; $day < 4; $day++) {
+            if ($day > 0) {
+                $this->travel(1)->days();
+            }
+            $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+            $missions = $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(3, 'missions')->json('missions');
+            foreach ($missions as $mission) {
+                $session = $this->postJson("/juego/misiones/{$mission['id']}/sesion")->assertOk()->json('mission.session.id');
+                $minutes = $mission['target_minutes'];
+                $url = "/juego/sesiones/$session/series";
+                $set = $this->postJson($url, [
+                    'request_id' => (string) Str::uuid(), 'position' => 1, 'minutes' => $minutes,
+                ])->assertCreated()->assertJsonPath('xp_delta', 60)->json('set.id');
+            }
+            $this->postJson("/juego/entrenamientos/$run/fin")->assertOk();
+            $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.xp', 180)->assertJsonPath('runs.0.missions', 3);
+        }
+        foreach (['boss:2027-01-04' => 102, 'season:2027-Q1' => 162] as $code => $balance) {
+            $claim = ['action' => 'claim', 'code' => $code];
+            $this->postJson('/juego/aventura', $claim)->assertOk()->assertJsonPath('coins', $balance);
+            $this->postJson('/juego/aventura', $claim)->assertOk()->assertJsonPath('coins', $balance);
+        }
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.chests', 2)
+            ->assertJsonPath('adventure.secrets.0.unlocked', true)->assertJsonPath('adventure.secrets.1.unlocked', true);
+        $this->putJson("$url/$set", ['minutes' => 1])->assertOk()->assertJsonPath('xp_delta', -60);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.coins', 96)->assertJsonPath('adventure.chests', 1);
+        $this->putJson("$url/$set", ['minutes' => $minutes])->assertOk()->assertJsonPath('xp_delta', 60);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.coins', 162)->assertJsonPath('adventure.chests', 2);
+        $this->assertDatabaseCount('game_claims', 2);
     }
 
     public function test_private_photos_and_measurements(): void
@@ -137,6 +173,8 @@ class GameJournalTest extends TestCase
         $this->createCharacter();
         $this->get("/juego/medidas/$id/foto")->assertNotFound();
         $this->deleteJson("/juego/medidas/$id")->assertNotFound();
-        $this->actingAs($owner)->deleteJson("/juego/medidas/$id")->assertOk();
+        $this->actingAs($owner)->putJson('/juego/medidas', ['local_date' => '2027-01-03', 'photo' => null])->assertOk();
+        $this->get("/juego/medidas/$id/foto")->assertNotFound();
+        $this->deleteJson("/juego/medidas/$id")->assertOk();
     }
 }

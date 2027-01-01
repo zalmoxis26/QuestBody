@@ -1,3 +1,7 @@
+import { EditEntry, EffortFields, effortLabel, PreviousEntry } from './set-tools';
+import { RoutinePresets, NewExercise } from './routine-tools';
+import { useJournal } from './journal';
+import type { Effort, Goal } from './types';
 import { ArrowUp, CalendarDays, Check, ChevronDown, Clock, Dumbbell, Footprints, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ExercisePicker, { exerciseGroup, ExerciseIcon } from './exercise-picker';
@@ -10,11 +14,12 @@ function exerciseCount(n: number) { return n === 1 ? '1 ejercicio' : n + ' ejerc
 function logCount(n: number) { return n === 1 ? '1 registro' : n + ' registros'; }
 
 const fullDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-type ActivityInput = { exercise_code: string; request_id: string; minutes?: number; reps?: number; load?: string; unit?: Unit };
+type ActivityInput = Effort & { exercise_code: string; request_id: string; minutes?: number; reps?: number; load?: string; unit?: Unit };
 
 function ActivityForm({ exercise, unit, busy, pending, onRecord }: {
     exercise: TrainingExercise; unit: Unit; busy: boolean; pending: ActivityInput | null; onRecord: (input: ActivityInput) => Promise<void>;
 }) {
+    const [effort, setEffort] = useState<Effort>({});
     const [minutes, setMinutes] = useState('10');
     const [weight, setWeight] = useState('');
     const [reps, setReps] = useState('10');
@@ -28,25 +33,31 @@ function ActivityForm({ exercise, unit, busy, pending, onRecord }: {
         event.preventDefault();
         if (busy || (pending && !samePending) || (!samePending && !valid)) return;
         playGameSound('select');
-        const input: ActivityInput = pending ?? { exercise_code: exercise.code, request_id: crypto.randomUUID(),
+        const input: ActivityInput = pending ?? { ...effort, exercise_code: exercise.code, request_id: crypto.randomUUID(),
             ...(strength ? { reps: Number(reps), load: weight, unit } : { minutes: Number(minutes) }) };
         void onRecord(input);
     }}>
+        <PreviousEntry code={exercise.code} unit={unit} disabled={busy || !!pending} onUse={(load, count, mins) => {
+            setWeight(load); setReps(count); setMinutes(mins);
+        }}/>
         {strength ? <div className="qb-quest-fields">
             <label>Peso ({unit})<input type="number" inputMode="decimal" min="0" max="99999999.99" step=".01" required value={samePending ? pending?.load : weight} placeholder="0" disabled={busy || pending !== null} onChange={(e) => setWeight(e.target.value)}/></label>
             <label>Repeticiones<input type="number" inputMode="numeric" min="1" max="10000" required value={samePending ? pending?.reps : reps} disabled={busy || pending !== null} onChange={(e) => setReps(e.target.value)}/></label>
         </div> : <label><Clock size={16}/> Minutos realizados<input type="number" min="1" max="240" step="1" inputMode="numeric" required value={samePending ? pending?.minutes : minutes} disabled={busy || pending !== null} onChange={(e) => setMinutes(e.target.value)}/></label>}
+        <EffortFields value={effort} change={setEffort} disabled={busy || !!pending} timed={!strength}/>
         <button type="submit" className="qb-quest-submit" disabled={busy || (pending !== null && !samePending) || (!samePending && !valid)}>{samePending ? 'Reintentar registro' : strength ? 'Registrar serie' : 'Registrar actividad'} <span>+{samePending && !strength ? Math.min(60, pending?.minutes ?? 0) : xp} XP</span></button>
     </form>;
 }
 
-function RecordRow({ entry, busy, remove }: { entry: ActivityRecord; busy: boolean; remove: (entry: ActivityRecord) => void }) {
-    return <div className="qb-log-entry"><Check size={16}/><div><strong>{entry.name}</strong><small>{entry.category === 'strength' ? entry.load + ' ' + entry.unit + ' × ' + entry.reps + ' reps' : entry.minutes + ' min'} · {entry.local_date}</small></div><span>+{entry.xp} XP</span><button type="button" className="qb-delete-log" aria-label={'Eliminar registro de ' + entry.name} disabled={busy} onClick={() => remove(entry)}><Trash2 size={17}/></button></div>;
+function RecordRow({ entry, busy, remove, edited }: { edited: (result: ProgressChange) => void; entry: ActivityRecord; busy: boolean; remove: (entry: ActivityRecord) => void }) {
+    return <div className="qb-log-entry"><Check size={16}/><div><strong>{entry.name}</strong><small>{entry.category === 'strength' ? entry.load + ' ' + entry.unit + ' × ' + entry.reps + ' reps' : entry.minutes + ' min'} · {entry.local_date}</small><small>{effortLabel(entry)}</small></div><span>+{entry.xp} XP</span>
+        <EditEntry name={entry.name} entry={entry} saved={edited} disabled={busy}/><button type="button" className="qb-delete-log" aria-label={'Eliminar registro de ' + entry.name} disabled={busy} onClick={() => remove(entry)}><Trash2 size={17}/></button></div>;
 }
 
-export default function Training({ mode, visible, unit, onProgress, onRoutineSaved, dailyCodes }: {
-    mode: 'today' | 'training'; visible: boolean; unit: Unit; onProgress: ProgressHandler; onRoutineSaved: () => void; dailyCodes: string[];
+export default function Training({ mode, visible, goal, unit, onProgress, onRoutineSaved, dailyCodes }: {
+    goal: Goal; mode: 'today' | 'training'; visible: boolean; unit: Unit; onProgress: ProgressHandler; onRoutineSaved: () => void; dailyCodes: string[];
 }) {
+    const { onSet, refresh: refreshPanel } = useJournal();
     const [data, setData] = useState<TrainingResponse | null>(null);
     const [week, setWeek] = useState<string[][]>([]);
     const [todayDraft, setTodayDraft] = useState<string[]>([]);
@@ -182,12 +193,19 @@ export default function Training({ mode, visible, unit, onProgress, onRoutineSav
             const result = await gameRequest<ProgressChange & { replayed: boolean }>('/juego/actividades', 'POST', input);
             setPending(null);
             onProgress(result.progress, result.xp_delta, result.unlocks, result.replayed ? undefined : 'activity');
-            if (result.replayed) setNotice('Registro confirmado.');
+            if (result.replayed) { setNotice('Registro confirmado.'); void refreshPanel(); }
+            else if (input.reps) onSet(input.kind);
             try { await fetchTraining(); } catch { setNotice('Actividad guardada. Actualiza para consultar tus registros.'); }
         } catch (err) {
             if (err instanceof GameError && [409, 422].includes(err.status)) setPending(null);
             setError(err instanceof GameError ? err.message : 'No se pudo confirmar. Reintenta el mismo registro.');
         } finally { running.current = false; setBusy(false); }
+    }
+
+    function edited(result: ProgressChange) {
+        onProgress(result.progress, result.xp_delta, [], 'edit');
+        setNotice('Registro actualizado.');
+        void load();
     }
 
     async function remove(entry: ActivityRecord) {
@@ -240,14 +258,18 @@ export default function Training({ mode, visible, unit, onProgress, onRoutineSav
                     <ExerciseIcon exercise={exercise}/><span><strong>{exercise.name}</strong><small>{exerciseGroup(exercise)} · {logCount(logs.length)}</small></span><span className="qb-daily-xp">+{logs.reduce((sum, log) => sum + log.xp, 0)} XP</span><ChevronDown size={17}/>
                 </button>{opened === code && <div className="qb-exercise-detail">
                     <p>{exercise.equipment}</p><details><summary>Ver técnica</summary><p>{exercise.instructions}</p></details>
-                    {logs.map((entry) => <RecordRow key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}
+                    {logs.map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}
                     <ActivityForm exercise={exercise} unit={unit} busy={busy} pending={pending} onRecord={record}/>
                     <button type="button" className="qb-text-button" disabled={busy} onClick={() => { if (window.confirm('¿Quitar de la lista de hoy? Los registros guardados se conservan en el historial.')) void saveToday(todayCodes.filter((item) => item !== code)); }}><X size={17}/> Quitar de la lista de hoy</button>
                 </div>}</article>;
             })}</div>
-            {todaysLogs.some((entry) => !todayCodes.includes(entry.exercise_code)) && <><h4>Otros registros de hoy</h4>{todaysLogs.filter((entry) => !todayCodes.includes(entry.exercise_code)).map((entry) => <RecordRow key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</>}
+            {todaysLogs.some((entry) => !todayCodes.includes(entry.exercise_code)) && <><h4>Otros registros de hoy</h4>{todaysLogs.filter((entry) => !todayCodes.includes(entry.exercise_code)).map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</>}
         </>}
         {data && mode === 'training' && tab === 'week' && <>
+            <RoutinePresets goal={goal} disabled={busy} catalog={data.catalog} apply={draft => {
+                setWeek(draft); setDay(draft.findIndex(items => items.length > 0));
+                setPickerOpen(false); setNotice('Plantilla lista. Revisa los días y pulsa Guardar semana.');
+            }}/>
             <div className="qb-week" aria-label="Día de la semana">{weekdays.map((label, index) => <button type="button" key={label} aria-pressed={day === index} aria-current={index === data.weekday - 1 ? 'date' : undefined} aria-label={fullDays[index] + ', ' + exerciseCount(week[index]?.length ?? 0)} onClick={() => { playGameSound('select'); setDay(index); setPickerOpen(false); }}>
                 <span>{label}</span><strong>{dates[index]}</strong><span className="qb-week-dots">{Array.from({length: Math.min(3, week[index]?.length ?? 0)}, (_, i) => <i key={i}/>)}</span>
             </button>)}</div>
@@ -274,6 +296,11 @@ export default function Training({ mode, visible, unit, onProgress, onRoutineSav
             {dirty && <p className="qb-collection-caption">Cambios sin guardar.</p>}
         </>}
         {data && mode === 'training' && tab === 'library' && <>
+            <NewExercise created={async code => {
+                const result = await fetchTraining();
+                setInspected(result.catalog.find(item => item.code === code) ?? null);
+                setNotice('Tu ejercicio ya aparece en Hoy y en el calendario.');
+            }}/>
             <ExercisePicker catalog={data.catalog} onInspect={(exercise) => setInspected(exercise)}/>
             {inspected && <div ref={inspectedEntry} className="qb-picker-panel" key={inspected.code}><div className="qb-picker-title"><h4>{inspected.name}</h4><button type="button" aria-label="Cerrar ejercicio" onClick={() => { playGameSound('select'); setInspected(null); }}><X size={20}/></button></div>
                 <div className="qb-exercise-detail"><p><strong>Equipo:</strong> {inspected.equipment}</p><p>{inspected.instructions}</p>{inspected.tips && <p><strong>Consejo:</strong> {inspected.tips}</p>}
@@ -281,7 +308,7 @@ export default function Training({ mode, visible, unit, onProgress, onRoutineSav
                     <ActivityForm exercise={inspected} unit={unit} busy={busy} pending={pending} onRecord={record}/>
                 </div></div>}
             <div className="qb-collection-subheading"><h4>Historial de actividades</h4><span>{data.activities.length}</span></div>
-            <div className="qb-collection-list">{data.activities.map((entry) => <RecordRow key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</div>
+            <div className="qb-collection-list">{data.activities.map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</div>
             {!data.activities.length && <p className="qb-collection-caption">Aún no tienes actividades extra registradas.</p>}
         </>}
     </section>;

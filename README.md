@@ -2,7 +2,7 @@
 
 Entrenamiento RPG: convierte tus registros de actividad física en el progreso de un avatar.
 
-**Fase 2.** QuestBody conecta el calendario semanal con las misiones diarias. Incluye avatar 3D con respaldo 2D, registro de fuerza y actividades por tiempo, inventario, estadísticas, medallas e historial. Ver [PLAN.md](PLAN.md).
+QuestBody conecta el calendario semanal con las misiones diarias. Incluye avatar 3D con respaldo 2D, registro de fuerza y actividades por tiempo, inventario, estadísticas, medallas e historial. Ver [PLAN.md](PLAN.md).
 
 ## Stack
 
@@ -68,30 +68,36 @@ Publica `public/build` junto a la aplicación; en el servidor usa `composer inst
 
 La zona se confirma en la interfaz y deja de ser editable cuando existe una misión. La fecha civil y la siguiente medianoche se calculan en el servidor, respetando los cambios de horario. Para el MVP no se exige verificar el correo antes de crear el perfil; se preservan las funciones de verificación y recuperación de Fortify. Configura un servicio de correo antes del despliegue.
 
-## Rutina semanal y biblioteca
+## Entrenamiento y rutina semanal
 
-En **Entrenar → Rutina semanal**, los tres primeros ejercicios del día se convierten en misiones. Muévelos con ↑ y guarda la semana. Las misiones empezadas conservan su lugar. Si hay menos de tres ejercicios se respeta el plan. Un día vacío es descanso. El resto se puede añadir al registro libre de **Hoy**. La biblioteca permite buscar entre 33 ejercicios.
+En **Entrenar → Rutina semanal**, elige una plantilla de fuerza, resistencia o bienestar para dos a cinco días. Ajusta el borrador y guarda la semana. El calendario respeta los días vacíos. Los tres primeros ejercicios del día se convierten en misiones. Puedes reordenarlos con ↑. Las misiones que ya iniciaste conservan su lugar. Los demás ejercicios se pueden importar como extras. La biblioteca incluye 206 ejercicios y variantes, además de los que crees en tu cuenta.
 
-Cada misión suma 60 XP al completar 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Los minutos de las misiones cuentan para sus atributos, sin pago doble. Las series extra dan 10 XP y las actividades extra por tiempo dan 1 XP por minuto, hasta 60 XP por registro. El nivel máximo es 50. La XP total sigue acumulándose después. El botón de sonido guarda la preferencia en el dispositivo.
+En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la duración. Si recargas, se recupera la sesión abierta. Tras cada serie de fuerza, el descanso predeterminado es de 90 segundos. Puedes cambiarlo o desactivarlo. El aviso sonoro depende de que el navegador mantenga activa la página y respeta el botón de silencio. Pulsa **Finalizar** para ver el resumen. También puedes registrar ejercicios sueltos.
 
-**Progreso** reúne las 21 medallas de Trayectoria, Fuerza, Movimiento, Misiones y Constancia. Al tocar una se ven el requisito y el avance. Las correcciones actualizan XP, atributos y premios que dependen del registro.
+- **Repetir** recupera la última carga y repeticiones o la duración anterior fuera de la sesión actual. El lápiz permite corregir registros. Los cambios recalculan volumen, récords y premios.
+- **Tipo de serie y esfuerzo** permite registrar esfuerzo percibido (RPE) y repeticiones en reserva (RIR). Marca las superseries como A y B para descansar al terminar B. En una descendente, guarda cada bajada como una serie. Registra los calentamientos en extras. Suman volumen y XP pero quedan fuera de los récords.
+- Cada misión paga 60 XP una vez al alcanzar 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Las series extra dan 10 XP y las actividades extra dan 1 XP por minuto hasta 60 XP por registro. El nivel máximo es 50 y la XP se sigue acumulando.
 
-- `GET /juego/rutina` devuelve catálogo, semana guardada y predeterminada, día local, lista de extras y últimos 100 registros.
-- `PUT /juego/rutina`: `week`, lista de siete listas de códigos de ejercicios (lunes a domingo), hasta diez por día, sin duplicados en el mismo día.
-- `POST /juego/actividades`: `exercise_code`, `minutes` (1–240), `request_id` UUID. También admite series de fuerza con `reps`, `load` y `unit`; reintentos idénticos no duplican registros. `DELETE /juego/actividades/{id}` elimina un registro. `DELETE /juego/sesiones/{session}/series/{set}` corrige una serie de misión. `PUT /juego/entrenamiento/hoy` guarda los códigos seleccionados para hoy.
-- Las estadísticas y medallas se calculan en servidor; no representan mediciones clínicas. El cumplimiento semanal histórico y la evolución visual avanzada quedan pendientes.
+## Progreso y aventura
 
-Actualizar Codespace existente sin borrar progreso:
+- **Rendimiento** compara semanas y meses. El periodo actual se compara con los días equivalentes del anterior. El volumen suma carga en kg por repeticiones, convirtiendo las libras. El mapa cuenta días por grupo muscular principal. Los récords muestran su historial y una estimación de 1RM cuando corresponde. Puedes consultar los resúmenes de las últimas 30 sesiones.
+- **Cuerpo** registra peso en kg, medidas en cm y una foto opcional por fecha local. La aplicación prepara un JPEG y el servidor lo cifra en la base de datos. Solo la cuenta propietaria puede consultarlo. Conserva la clave de Laravel en un respaldo seguro. Regenerar `APP_KEY` sin conservar la clave anterior puede dejar las fotos ilegibles.
+- **Retos** incluye un especial de movilidad, objetivos semanales y mensuales, un jefe de 6 misiones por semana y una temporada de 12 por trimestre. Reclama cada premio dentro de su periodo. La racha permite descansar los días libres de la rutina. **Medallas** reúne 21 medallas de colección y 3 secretas.
+- **Inventario → Tienda y títulos** permite equipar títulos de rango y comprar marcos o títulos con monedas. Cada 10 XP acumulados dan una moneda. Los retos aportan monedas adicionales. Si una corrección deja el saldo por debajo del gasto, se suspenden los artículos que ya no se pueden cubrir y se recuperan al reunir el saldo.
 
-```bash
-php artisan migrate
-php artisan db:seed --class=GameContentSeeder
-npm run build
-```
+### Operaciones autenticadas
+
+- `GET /juego/rutina` devuelve catálogo, semanas guardada y predeterminada, día local, extras y últimos 100 registros. `PUT /juego/rutina` guarda siete listas de lunes a domingo, hasta diez códigos distintos por día. `PUT /juego/entrenamiento/hoy` actualiza los extras. `POST /juego/ejercicios` añade un ejercicio privado.
+- `POST /juego/actividades` recibe código, UUID y datos de fuerza o minutos. Usa `PUT` o `DELETE` en `/juego/actividades/{id}` o `/juego/sesiones/{session}/series/{set}` para editar o eliminar.
+- `POST /juego/entrenamientos` inicia o recupera la sesión y `POST /juego/entrenamientos/{id}/fin` la cierra. `GET /juego/panel` reúne los resúmenes, las estadísticas, las medidas y los retos.
+- `PUT /juego/medidas` guarda los campos enviados por fecha. El envío de `photo: null` retira la foto si se conservan medidas. `GET /juego/medidas/{id}/foto` devuelve la imagen privada y `DELETE /juego/medidas/{id}` borra el registro completo.
+- `POST /juego/aventura` recibe una acción (`claim`, `buy`, `equip` o `unequip`) y el código. El servidor comprueba la propiedad, las metas, el saldo y los precios.
+
+Para actualizar un Codespace existente sin perder progreso, sigue [Actualizar el mismo Codespace](.devcontainer/README.md#actualizar-el-mismo-codespace). Incluye la migración y la recarga del catálogo antes de compilar.
 
 ## Persistencia
 
-La migración `2026_12_31_000000_create_questbody_tables.php` contiene las 12 tablas del juego definidas en el plan. Las relaciones Eloquent son:
+La migración `2026_12_31_000000_create_questbody_tables.php` contiene las 12 tablas iniciales. Las migraciones posteriores incorporan las actividades, la rutina, las sesiones de entrenamiento, las medidas y los premios. Las relaciones Eloquent son:
 
 - Usuario → jugador (1:1), jugador → avatar (1:1), misiones, inventario y medallas (1:N).
 - Plantilla → ejercicio (N:1); misión → plantilla, ejercicio y jugador (N:1).

@@ -1,3 +1,6 @@
+import { EditEntry, EffortFields, effortLabel, PreviousEntry } from './set-tools';
+import { useJournal } from './journal';
+import type { Effort, ProgressChange } from './types';
 import { CalendarDays, CheckCircle2, ChevronDown, Moon, Trash2, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -11,13 +14,16 @@ type CardProps = {
     open: boolean;
     busy: boolean;
     unit: Unit;
+    edited: (result: ProgressChange) => void;
     toggle: () => void;
     save: (mission: MissionSummary, input: SetInput) => Promise<SetResponse>;
     refresh: () => Promise<void>;
     remove: (mission: MissionSummary, setId: number) => Promise<void>;
 };
 
-function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove }: CardProps) {
+function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove, edited }: CardProps) {
+    const { onSet, refresh: refreshPanel } = useJournal();
+    const [effort, setEffort] = useState<Effort>({});
     const card = useRef<HTMLElement>(null);
     useEffect(() => {
         if (open) card.current?.scrollIntoView({ block: 'start' });
@@ -45,7 +51,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
         playGameSound('select');
         const input = pending ?? {
             request_id: crypto.randomUUID(),
-            position: mission.sets_done + 1,
+            position: mission.sets_done + 1, ...effort,
             ...(timed ? { minutes: Number(minutes) } : { reps: Number(reps), load: weight, unit }),
         };
         setPending(input);
@@ -53,6 +59,8 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
         try {
             const result = await save(mission, input);
             setPending(null);
+            if (result.replayed) void refreshPanel();
+            else if (!timed) onSet(input.kind);
             setReward(result.reward);
             setMinutes('');
         } catch (err) {
@@ -109,7 +117,10 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
                 <div className="qb-quest-progress-label"><strong>{timed ? 'Minutos acumulados' : 'Series registradas'}</strong><span>{done}/{target}</span></div>
                 <div className="qb-quest-sets">
                     {mission.session?.sets.map((set) => (
-                        <div className="qb-quest-set" key={set.id}><CheckCircle2 size={17}/><span>{timed ? 'Tanda' : 'Serie'} {set.position}</span><strong>{timed ? set.minutes + ' min' : set.load + ' ' + set.unit + ' × ' + set.reps + ' reps'}</strong><button type="button" className="qb-delete-log" aria-label={(timed ? 'Eliminar tanda ' : 'Eliminar serie ') + set.position} disabled={busy || !!pending} onClick={() => void removeRecorded(set.id)}><Trash2 size={16}/></button></div>
+                        <div className="qb-quest-set" key={set.id}><CheckCircle2 size={17}/><span>{timed ? 'Tanda' : 'Serie'} {set.position}</span><strong>{timed ? set.minutes + ' min' : set.load + ' ' + set.unit + ' × ' + set.reps + ' reps'}<small>{effortLabel(set)}</small></strong>
+                            <EditEntry entry={set} session={mission.session?.id} name={mission.exercise.name + ' · ' + set.position} disabled={busy || !!pending}
+                                saved={result => { setReward(null); edited(result); void refresh(); }}/>
+                            <button type="button" className="qb-delete-log"  aria-label={(timed ? 'Eliminar tanda ' : 'Eliminar serie ') + set.position} disabled={busy || !!pending} onClick={() => void removeRecorded(set.id)}><Trash2 size={16}/></button></div>
                     ))}
                 </div>
                 {complete ? (
@@ -121,6 +132,9 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
                     </div>
                 ) : expired ? <p className="qb-muted">La misión venció. Tus series se conservaron.</p> : (
                     <form className="qb-quest-form" onSubmit={submit}>
+                        <PreviousEntry code={mission.exercise.code} unit={unit} disabled={busy || !!pending} onUse={(load, count, mins) => {
+                            setWeight(load); setReps(count); setMinutes(mins);
+                        }}/>
                         {timed ? <div className="qb-quest-fields qb-minute-fields">
                             <label>Minutos realizados<input inputMode="numeric" type="number" step="1" min="1" max="240" placeholder={String(target - done)} value={minutes} disabled={busy || !!pending} onChange={(event) => setMinutes(event.target.value)}/></label>
                             <div>{[5, 10, 20].map(n => <button type="button" key={n} disabled={busy || !!pending} aria-pressed={minutes === String(n)} onClick={() => { playGameSound('select'); setMinutes(String(n)); }}>{n}</button>)}</div>
@@ -128,6 +142,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove 
                             <label>Peso ({unit})<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" placeholder="0" value={weight} disabled={busy || !!pending} onChange={(e) => setWeight(e.target.value)}/></label>
                             <label>Repeticiones<input type="number" inputMode="numeric" min="1" max="10000" step="1" placeholder="10" value={reps} disabled={busy || !!pending} onChange={(e) => setReps(e.target.value)}/></label>
                         </div>}
+                        <EffortFields mission timed={timed} value={effort} change={setEffort} disabled={busy || !!pending}/>
                         <button className="qb-quest-submit" type="submit" disabled={busy || (!pending && !valid)}>
                             {busy ? 'Guardando…' : pending ? 'Reintentar guardado' : timed ? 'Registrar minutos' : `Registrar serie ${mission.sets_done + 1}`}
                         </button>
@@ -244,7 +259,7 @@ export default function TodayMission({ unit, onProgress, onCodes, onPlan, onAppe
             <div className="qb-daily-list">
                 {missions.map((mission) => <MissionCard key={mission.id} mission={mission} open={expanded === mission.id}
                     busy={busy} unit={unit} toggle={() => { playGameSound('select'); setExpanded((id) => id === mission.id ? null : mission.id); }}
-                    save={save} refresh={load} remove={remove}/>)}
+                    save={save} refresh={load} remove={remove} edited={result => onProgress(result.progress, result.xp_delta, [], 'edit')}/>)}
             </div>
             {!missions.length && busy && <p role="status">Cargando misiones…</p>}
             {message && <div className="qb-alert" role="alert">{message} <button type="button" disabled={busy} onClick={() => void load()}>Actualizar</button></div>}

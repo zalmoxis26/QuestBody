@@ -412,11 +412,20 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 - Las metas son 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Los minutos se acumulan en tandas. Cada misión paga 60 XP una sola vez al cumplir la meta. Los minutos cuentan para los atributos y quedan fuera de la XP de actividades extra.
 - Progreso incluye una vitrina desplazable con 21 medallas, filtros por colección y requisitos individuales. La barra de nivel, las tarjetas y los efectos de sonido responden a las acciones. El silencio se guarda por dispositivo y se respeta la preferencia de movimiento reducido.
 
-Quedan pendientes las recomendaciones automáticas por equipo, el cumplimiento semanal histórico y los recursos multimedia autorizados.
+**Ampliación del entrenamiento** (1 de enero de 2027)
+
+- [x] Sesiones con cronómetro y resumen, descanso ajustable con aviso sonoro, última carga y repeticiones, edición de series y registro de esfuerzo.
+- [x] Calentamientos en extras, superseries A/B y series descendentes. Biblioteca con 206 ejercicios y variantes, ejercicios privados y plantillas por objetivo para dos a cinco días.
+
+Quedan pendientes las recomendaciones automáticas por equipo, la comparación histórica de cumplimiento frente al plan y los recursos multimedia autorizados.
 
 ### Fase 3 — identidad y progreso
 
-Editor de avatar, vitrina de medallas, historial semanal y corrección de sesiones.
+- [x] Editor de avatar, galería por colecciones y tres logros secretos.
+- [x] Volumen, frecuencia por grupo muscular, comparación semanal y mensual, récords, estimación de 1RM y resumen de sesión.
+- [x] Evolución por fecha de peso y medidas, gráfica y fotos privadas cifradas.
+- [x] Retos especiales, semanales y mensuales, jefe semanal, cofre de temporada trimestral y racha según días programados.
+- [x] Monedas, tienda, marcos y títulos por rareza y rango. Las correcciones recalculan los premios sin duplicarlos.
 
 ### Fase 4 — piloto móvil
 
@@ -424,7 +433,7 @@ Revisar carga 3D en Android y iOS, guardado tras interrupciones, doble toque, se
 
 ### Después del piloto
 
-Explorar retos con amigos, clasificaciones, temporadas e integración con dispositivos deportivos según lo que pidan los primeros usuarios.
+Explorar retos con amigos, clasificaciones e integración con dispositivos deportivos según lo que pidan los primeros usuarios.
 
 ## Referencias oficiales
 

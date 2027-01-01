@@ -2,6 +2,8 @@ type Pulse = [startHz: number, endHz: number, delay: number, length: number, vol
 
 // Original UI effects. Pitch envelopes give taps, metal and XP different textures.
 const sounds = {
+    rest: [[920, 930, 0, .21, .067], [920, 930, .26, .21, .067], [1230, 1240, .52, .42, .076]],
+    chest: [[140, 60, 0, .24, .09, 'triangle'], [640, 1550, .11, .35, .062], [1740, 1630, .28, .46, .034]],
     select: [[590, 810, 0, .046, .043]],
     add: [[345, 680, 0, .08, .063, 'triangle'], [1220, 1450, .044, .12, .033]],
     remove: [[480, 215, 0, .12, .054, 'triangle']],

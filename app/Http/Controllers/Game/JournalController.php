@@ -92,10 +92,15 @@ final class JournalController extends Controller
             abort_unless($image && $image[2] === IMAGETYPE_JPEG && max($image[0], $image[1]) <= 2000, 422);
             $data['photo'] = Crypt::encryptString($data['photo']);
         }
-        abort_unless(array_filter($data), 422);
         DB::transaction(function () use ($request, $player, $data, $date) {
             $this->player($request, true);
-            DB::table('physique_entries')->updateOrInsert(['player_id' => $player->id, 'local_date' => $date], $data);
+            $key = ['player_id' => $player->id, 'local_date' => $date];
+            if (! array_filter($data)) {
+                $entry = DB::table('physique_entries')->where($key)->first();
+                $remaining = array_diff_key((array) $entry, $key, ['id' => true], $data);
+                abort_unless($data && array_filter($remaining), 422);
+            }
+            DB::table('physique_entries')->updateOrInsert($key, $data);
         });
 
         return response()->json(['local_date' => $date]);
