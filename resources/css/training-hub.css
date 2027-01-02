@@ -260,3 +260,31 @@
     .qb-playing .qh-sort-row .qb-exercise-toggle .qb-daily-xp { font-size:11px; }
     .qh-countdown > button { padding:7px 8px; }
 }
+
+/* Quick suggestions for the chosen day in the weekly calendar. */
+.qb-quick-routine { display:grid; gap:10px; padding:13px; margin:6px 0 12px; border:1px solid #3e405b; border-radius:17px; background:linear-gradient(140deg,#27213b,#161b2a 68%); }
+.qb-quick-heading,.qb-quick-size { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.qb-quick-heading > div { display:flex; align-items:center; gap:7px; color:#e9dcff; font-size:14px; }
+.qb-quick-heading > div svg { color:#bf9dfc; flex:none; }
+.qb-quick-heading > span { font-size:11px; color:var(--qb-accent); background:#25332a; padding:4px 8px; border-radius:8px; font-weight:720; }
+.qb-quick-size small { color:var(--qb-muted); font-size:12px; }
+.qb-quick-size > div { display:flex; gap:3px; padding:3px; background:#111421; border:1px solid #35394c; border-radius:10px; }
+.qb-quick-size button { width:42px; min-height:32px; border-radius:7px; font-size:13px; font-weight:750; color:#c9c6dc; }
+.qb-quick-size button[aria-pressed=true] { color:#20152e; background:#cbaeff; }
+.qb-quick-groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.qb-quick-groups button { position:relative; display:grid; gap:3px; justify-items:center; text-align:center; min-width:0; min-height:83px; padding:9px 3px; background:#1b2031; border:1px solid #44425e; border-radius:12px; color:#dcd2f5; }
+.qb-quick-groups button > svg:first-child { color:#bda0f6; }
+.qb-quick-groups button strong { font-size:12px; }
+.qb-quick-groups button small { color:var(--qb-muted); font-size:10px; }
+.qb-quick-groups button:enabled:hover { border-color:#bea2ff; background:#29253d; }
+.qb-quick-groups button[data-complete=true] { background:#24332b; border-color:#66854f; color:#d4f6a7; }
+.qb-quick-groups button[data-complete=true] > svg:first-child { color:#c4f578; }
+.qb-quick-groups button:disabled:not([data-complete=true]) { opacity:.48; }
+.qb-quick-plus { position:absolute; right:5px; top:5px; color:var(--qb-accent); }
+.qb-quick-routine p { min-height:14px; color:var(--qb-muted); font-size:11px; line-height:1.45; }
+@media(max-width:365px) {
+    .qb-quick-routine { padding:9px; }
+    .qb-quick-groups { gap:5px; }
+    .qb-quick-groups button { padding-inline:2px; }
+    .qb-quick-heading > div { font-size:13px; }
+}

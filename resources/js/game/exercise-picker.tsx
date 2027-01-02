@@ -3,22 +3,11 @@ import { useMemo, useState } from 'react';
 import { playGameSound } from './game-sound';
 import type { MissionSummary, TrainingExercise } from './types';
 
-const groups = ['Todos', 'Pecho', 'Espalda', 'Brazos', 'Piernas', 'Hombros', 'Abdomen', 'Cardio', 'Movilidad', 'Agilidad'] as const;
-type Group = typeof groups[number];
-const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+import { exerciseGroup, normalize, routineGroups } from './routine-fill';
+export { exerciseGroup } from './routine-fill';
 
-export function exerciseGroup(exercise: Pick<MissionSummary['exercise'], 'category' | 'muscle_group'>): Group {
-    if (exercise.category === 'cardio') return 'Cardio';
-    if (exercise.category === 'mobility') return 'Movilidad';
-    if (exercise.category === 'agility') return 'Agilidad';
-    const muscle = normalize(exercise.muscle_group.split(',')[0]);
-    if (/pecho/.test(muscle)) return 'Pecho';
-    if (/espalda/.test(muscle)) return 'Espalda';
-    if (/biceps|triceps|antebrazo|brazo/.test(muscle)) return 'Brazos';
-    if (/hombro/.test(muscle)) return 'Hombros';
-    if (/abdomen|core/.test(muscle)) return 'Abdomen';
-    return 'Piernas';
-}
+const groups = ['Todos', ...routineGroups] as const;
+type Group = typeof groups[number];
 
 const equipmentGroups = ['Todos', 'Máquinas', 'Peso libre', 'Peso corporal', 'Bandas', 'Otros'] as const;
 type EquipmentGroup = typeof equipmentGroups[number];
