@@ -10,13 +10,16 @@ import { Journal, useJournalState, WorkoutBar } from '@/game/journal';
 import Training from '@/game/training';
 import NotificationBell, { type Notice } from '@/game/notification-bell';
 import ProgressHud, { type Celebrate, type XpNotice } from '@/game/progress-hud';
-import { playGameSound, prepareGameSound } from '@/game/game-sound';
+import { MedalDetail } from '@/game/medal-gallery';
+import MedalCelebration from '@/game/medal-celebration';
+import { playGameSound, playMedalSound, prepareGameSound } from '@/game/game-sound';
 import { GameError, gameRequest } from '@/game/http';
 import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, PlayerProgress, ProgressHandler, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
 import '../../../css/game-board.css';
 import '../../../css/training-hub.css';
 import '../../../css/notifications.css';
+import '../../../css/medals.css';
 
 const goals = [
     { key: 'fuerza', label: 'Fuerza', detail: 'Entrenamiento con pesas', icon: Dumbbell },
@@ -32,6 +35,7 @@ function browserTimezone() {
 type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
+    const [selectedMedal, setSelectedMedal] = useState<string | null>(null);
     const [shop, setShop] = useState(false);
     const [page, setPage] = useState<Page>('Medallas');
     const [activeTab, setActiveTab] = useState<'today' | 'training' | 'inventory' | 'progress'>('today');
@@ -121,6 +125,14 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
 
     const playing = !editing && !showAvatar;
     const journal = useJournalState(playing, collectionVersion + missionRevision);
+    const detail = journal.report?.medals.find(m => m.code === selectedMedal);
+    function inspectMedal(code: string) {
+        const medal = journal.report?.medals.find(m => m.code === code);
+        if (!medal) return;
+        if (medal.tier) playMedalSound(medal.tier);
+        else playGameSound('open');
+        setSelectedMedal(code);
+    }
     function visitNotice(item: Notice) {
         if (item.target === 'today') {
             switchTab('today');
@@ -132,6 +144,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         } else {
             setPage(item.target === 'quests' ? 'Retos' : item.target === 'medals' ? 'Medallas' : 'Rendimiento');
             switchTab('progress');
+            if (item.target === 'medals') inspectMedal(item.id.split(':')[1]);
         }
     }
     const equipped = journal.report?.adventure.items.filter(item => item.equipped);
@@ -232,11 +245,14 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                                 <Trophy size={18}/><span>{questCount ? 'Recompensas disponibles · ' + questCount : 'Retos y jefe semanal'}</span>
                                 <strong>{journal.report.adventure.coins} monedas</strong><ArrowRight size={16}/>
                             </button>}
-                            <PlayerCollection shop={shop} setShop={setShop} page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
+                            <PlayerCollection inspectMedal={inspectMedal} shop={shop} setShop={setShop} page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                         </div></Journal.Provider>
                     </>}
                 </section>
             </main>
+            {playing && detail && <MedalDetail key={detail.code} medal={detail} close={() => setSelectedMedal(null)}/>}
+            {playing && journal.report && <MedalCelebration medals={journal.report.medals}
+                delay={xpNotice?.effect === 'welcome' ? 3600 : xpNotice?.levelUp || xpNotice?.effect === 'aurora' ? 2350 : 1250}/>}
         </div>
     );
 }

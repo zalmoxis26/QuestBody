@@ -61,6 +61,11 @@ export type TrainingResponse = {
     activities: ActivityRecord[];
     today: string[];
 };
+export type EvolvingMedal = {
+    code: string; name: string; group: string; criterion: string; unit: string;
+    current: number; target: number; goals: number[]; tier: number; rank: string | null;
+    pending: boolean; previous: number; date: string | null;
+};
 export type MilestoneBadge = { group: string; current: number; target: number; code: string; name: string; criterion: string; unlocked: boolean; earned_at: string | null };
 
 export type ActivityRecord = Effort & { id: number; local_date: string; minutes: number; reps: number | null; load: string | number | null; unit: Unit | null; category: TrainingCategory; exercise_code: string; name: string; xp: number };

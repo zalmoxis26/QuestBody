@@ -10,7 +10,7 @@ export type XpNotice = {
     id: number; delta: number; levelUp: boolean; label: string; unlocks: string[]; from: number;
 };
 
-function Confetti() {
+export function Confetti() {
     return <span className="qn-confetti" aria-hidden="true">
         {Array.from({ length: 30 }, (_, i) => <i key={i} style={{
             left: ((i * 37) % 100) + '%', animationDelay: (i % 6) * 75 + 'ms',

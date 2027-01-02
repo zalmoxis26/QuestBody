@@ -82,7 +82,7 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 
 - **Rendimiento** compara semanas y meses. El periodo actual se compara con los días equivalentes del anterior. El volumen suma carga en kg por repeticiones, convirtiendo las libras. El mapa cuenta días por grupo muscular principal. Los récords muestran su historial y una estimación de 1RM cuando corresponde. Puedes consultar los resúmenes de las últimas 30 sesiones.
 - **Cuerpo** registra peso en kg, medidas en cm y una foto opcional por fecha local. La aplicación prepara un JPEG y el servidor lo cifra en la base de datos. Solo la cuenta propietaria puede consultarlo. Conserva la clave de Laravel en un respaldo seguro. Regenerar `APP_KEY` sin conservar la clave anterior puede dejar las fotos ilegibles.
-- **Retos** incluye un especial de movilidad, objetivos semanales y mensuales, un jefe de 6 misiones por semana y una temporada de 12 por trimestre. Reclama cada premio dentro de su periodo. La racha permite descansar los días libres de la rutina. **Medallas** reúne 21 medallas de colección y 3 secretas.
+- **Retos** incluye un especial de movilidad, objetivos semanales y mensuales, un jefe de 6 misiones por semana y una temporada de 12 por trimestre. Reclama cada premio dentro de su periodo. La racha permite descansar los días libres de la rutina. **Medallas** reúne 78 medallas en 10 grupos, incluidas 3 secretas.
 - **Inventario → Tienda y títulos** permite equipar títulos de rango y comprar marcos o títulos con monedas. Cada 10 XP acumulados dan una moneda. Los retos aportan monedas adicionales. Si una corrección deja el saldo por debajo del gasto, se suspenden los artículos que ya no se pueden cubrir y se recuperan al reunir el saldo.
 
 ### Campana y regalos
@@ -91,6 +91,12 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 - Abre la campana para consultar misiones, retos por cobrar, nivel, medallas recientes y regalos. Tocar un aviso lo marca como leído y abre su sección. La lectura y el horario se guardan por cuenta. El contador se actualiza al entrar, volver a la pestaña y guardar cambios.
 - En **Recordatorio** elige al entrar, 7 a. m., 5 p. m., 8 p. m. o desactivar. El horario se basa en la zona del perfil. Si hay misiones pendientes, el aviso llega dentro del juego a partir de esa hora. Con la aplicación cerrada se consulta al volver el mismo día. El envío de avisos push al teléfono sigue pendiente.
 - Los efectos se silencian en la barra de XP. El navegador puede requerir un toque para iniciar el audio. Las animaciones respetan el ajuste de movimiento reducido. Planificar ejercicios conserva tu XP actual.
+
+### Medallas que evolucionan
+
+En **Progreso → Medallas** busca por nombre, objetivo o material. Filtra por grupo y por estado. Toca una medalla para explorar sus siete metas y escuchar cada sonido. El orden es **piedra → hierro → bronce → cobre → plata → oro → diamante**. El primer rango de El comienzo se gana con el avatar. Los siguientes se obtienen entrenando en días distintos.
+
+El historial válido cuenta desde la primera visita. Una mejora muestra la medalla anterior y la nueva. Si superas varios rangos de golpe, se celebra el mayor. Si ganas varias medallas juntas, puedes avanzar o saltar las animaciones. Los avisos recientes abren el detalle. Al corregir o eliminar un registro, el rango se recalcula y se conserva el máximo ya celebrado por cuenta para evitar repeticiones. Las medallas conservan las reglas de XP y el nivel máximo 50.
 
 ### Operaciones autenticadas
 
@@ -101,6 +107,7 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 - `POST /juego/entrenamientos` inicia o recupera la sesión y `POST /juego/entrenamientos/{id}/fin` la cierra. `GET /juego/panel` reúne los resúmenes, las estadísticas, las medidas y los retos.
 - `PUT /juego/medidas` guarda los campos enviados por fecha. El envío de `photo: null` retira la foto si se conservan medidas. `GET /juego/medidas/{id}/foto` devuelve la imagen privada y `DELETE /juego/medidas/{id}` borra el registro completo.
 - `GET /juego/panel` incluye los avisos de la cuenta en `inbox`. `POST /juego/avisos/bienvenida` entrega el regalo una vez. `PUT /juego/avisos` acepta una lista de identificadores en `read` o un horario en `slot` (`open`, `morning`, `afternoon`, `night`, `off`).
+- `GET /juego/panel` devuelve la vitrina en `medals`. `POST /juego/medallas/celebrar` calcula y registra los rangos pendientes bajo bloqueo del jugador. El servidor determina los objetivos y nunca acepta rangos del cliente.
 - `POST /juego/aventura` recibe una acción (`claim`, `buy`, `equip` o `unequip`) y el código. El servidor comprueba la propiedad, las metas, el saldo y los precios.
 
 Para actualizar un Codespace existente sin perder progreso, sigue [Actualizar el mismo Codespace](.devcontainer/README.md#actualizar-el-mismo-codespace). Incluye la migración y la recarga del catálogo antes de compilar.

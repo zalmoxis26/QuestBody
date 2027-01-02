@@ -13,6 +13,7 @@ import type { AvatarAppearance, EquipmentResponse, InventoryItem, MissionHistory
 const pages = ['Medallas', 'Rendimiento', 'Cuerpo', 'Retos'] as const;
 export type Page = typeof pages[number];
 type Props = {
+    inspectMedal: (code: string) => void;
     shop: boolean; setShop: (open: boolean) => void;
     page: Page; setPage: (page: Page) => void;
     view: 'today' | 'inventory' | 'progress';
@@ -27,7 +28,7 @@ function localDate(date: string) {
     return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 }
 
-export default function PlayerCollection({ view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
+export default function PlayerCollection({ inspectMedal, view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
     const { report, refresh: refreshPanel } = useJournal();
     const [data, setData] = useState<ProgressResponse | null>(null);
     const [busy, setBusy] = useState(false);
@@ -157,7 +158,7 @@ export default function PlayerCollection({ view, page, setPage, shop, setShop, r
                     <div><CalendarDays size={18}/><strong>{data.progress.consistency}</strong><small>Constancia · {data.progress.consistency === 1 ? 'día' : 'días'}</small></div>
                     <div><Dumbbell size={18}/><strong>{data.progress.strength_sets}</strong><small>{data.progress.strength_sets === 1 ? 'Serie' : 'Series'}</small></div>
                 </div>
-                <MedalGallery badges={[...data.badges, ...(report?.adventure.secrets ?? [])]} achievements={data.achievements}/>
+                {report && <MedalGallery medals={report.medals} inspect={inspectMedal}/>}
                 <div className="qb-collection-subheading"><h4>Atributos</h4><span>{data.progress.rank}</span></div>
                 <div className="qb-rpg-stats">
                     <div className="qb-rpg-stat"><Dumbbell size={18}/><span>Fuerza<small>{data.progress.extra_sets} {data.progress.extra_sets === 1 ? 'serie' : 'series'} extra</small></span><strong>{data.progress.strength}</strong></div>

@@ -85,35 +85,6 @@ class TrainingProgress
         ];
     }
 
-    private const TRACKS = [
-        // Code, title, requirement, collection, counter, threshold.
-        ['first_avatar', 'El comienzo', 'Crea tu primer avatar.', 'Trayectoria', 'avatar', 1],
-        ['first_cardio', 'En marcha', 'Registra tu primer minuto de cardio.', 'Movimiento', 'cardio_minutes', 1],
-        ['first_mobility', 'Sin rigidez', 'Registra tu primer minuto de movilidad.', 'Movimiento', 'mobility_minutes', 1],
-        ['first_agility', 'Reflejos', 'Registra tu primer minuto de agilidad.', 'Movimiento', 'agility_minutes', 1],
-        ['three_missions', 'Triple desafío', 'Completa 3 misiones.', 'Misiones', 'completed_missions', 3],
-        ['ten_missions', 'Voluntad de hierro', 'Completa 10 misiones.', 'Misiones', 'completed_missions', 10],
-        ['three_days', 'Disciplina', 'Entrena en 3 días distintos.', 'Constancia', 'consistency', 3],
-        ['seven_days', 'Paso firme', 'Entrena en 7 días distintos.', 'Constancia', 'consistency', 7],
-        ['cardio_60', 'Motor en marcha', 'Acumula 60 minutos de cardio.', 'Movimiento', 'cardio_minutes', 60],
-        ['level_5', 'Veterano', 'Alcanza el nivel 5.', 'Trayectoria', 'level', 5],
-        ['level_10', 'Campeón', 'Alcanza el nivel 10.', 'Trayectoria', 'level', 10],
-        ['level_25', 'Élite', 'Alcanza el nivel 25.', 'Trayectoria', 'level', 25],
-        ['level_50', 'Leyenda', 'Alcanza el nivel máximo de 50.', 'Trayectoria', 'level', 50],
-        ['sets_15', 'Forja', 'Registra 15 series de fuerza.', 'Fuerza', 'strength_sets', 15],
-        ['sets_50', 'Titán', 'Registra 50 series de fuerza.', 'Fuerza', 'strength_sets', 50],
-        ['sets_150', 'Coloso', 'Registra 150 series de fuerza.', 'Fuerza', 'strength_sets', 150],
-        ['missions_50', 'Imparable', 'Completa 50 misiones.', 'Misiones', 'completed_missions', 50],
-        ['days_30', 'Ritmo propio', 'Entrena en 30 días distintos.', 'Constancia', 'consistency', 30],
-        ['mobility_60', 'Fluidez', 'Acumula 60 minutos de movilidad.', 'Movimiento', 'mobility_minutes', 60],
-        ['agility_60', 'Relámpago', 'Acumula 60 minutos de agilidad.', 'Movimiento', 'agility_minutes', 60],
-    ];
-
-    public static function badgeNames(): array
-    {
-        return array_column(self::TRACKS, 1, 0);
-    }
-
     public static function awardAvatar(Player $player): void
     {
         DB::table('player_badges')->insertOrIgnore([
@@ -132,7 +103,10 @@ class TrainingProgress
         $badges = DB::table('player_badges')->where('player_id', $player->id);
         $earned = (clone $badges)->pluck('earned_at', 'code');
         $result = [];
-        foreach (self::TRACKS as [$code, $name, $criterion, $group, $counter, $target]) {
+        // Preserve the original milestone contract for earlier clients.
+        foreach (MedalBook::MILESTONES as [$code, $name, $criterion, $group, $counter, $goals]) {
+            $target = $code === 'first_avatar' ? 1 : $goals[0];
+            $counter = $code === 'first_avatar' ? 'avatar' : $counter;
             $current = min($target, $stats[$counter]);
             $eligible = $current >= $target;
             $at = $earned->get($code);

@@ -15,7 +15,7 @@ final class TrainingJournal
 
     private static function entries(Player $player)
     {
-        $fields = 'e.code, e.name, e.category, e.muscle_group, s.id, s.reps, s.load, s.unit,
+        $fields = 'e.code, e.name, e.category, e.muscle_group, e.equipment, e.owner_id, s.rpe, s.rir, s.id, s.reps, s.load, s.unit,
             s.minutes, s.kind, s.training_run_id, s.recorded_at';
         $sets = DB::table('exercise_sets as s')
             ->join('workout_sessions as w', 'w.id', '=', 's.workout_session_id')
@@ -48,7 +48,9 @@ final class TrainingJournal
                 'focus_name' => $names[$row->focus_code] ?? null,
             ] + WorkoutControl::state($row, $end ?? $now) + self::TOTALS;
         }
+        $medals = new MedalCounters;
         foreach (self::entries($player) as $row) {
+            $medals->record($row, $active);
             $date = $row->local_date;
             $run = $row->training_run_id;
             $days[$date] ??= ['date' => $date] + self::TOTALS;
@@ -117,6 +119,7 @@ final class TrainingJournal
         return [
             'expires_at' => LocalDay::at($player->timezone, $now)->expiresAt->toIso8601String(),
             'local_date' => $today, 'server_time' => $now->toIso8601String(),
+            'medal_counts' => $medals->summarize($days),
             'runs' => array_map($format, array_values($runs)),
             'milestones' => array_reverse($milestones),
             'records' => array_values($records), 'previous' => $previous,

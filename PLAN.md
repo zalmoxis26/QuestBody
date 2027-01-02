@@ -410,7 +410,7 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 - El calendario de lunes a domingo fija hasta tres misiones según la fecha local. El orden se modifica con ↑. Los demás ejercicios se pueden importar como extras. Un día vacío es descanso.
 - Al guardar, se actualizan las misiones disponibles. Las que tienen sesión iniciada conservan sus registros y ocupan un lugar entre las tres, aunque cambie la rutina.
 - Las metas son 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Los minutos se acumulan en tandas. Cada misión paga 60 XP una sola vez al cumplir la meta. Los minutos cuentan para los atributos y quedan fuera de la XP de actividades extra.
-- Progreso incluye una vitrina desplazable con 21 medallas, filtros por colección y requisitos individuales. La barra de nivel, las tarjetas y los efectos de sonido responden a las acciones. El silencio se guarda por dispositivo y se respeta la preferencia de movimiento reducido.
+- Progreso incluye una vitrina desplazable con 78 medallas, filtros por colección y requisitos individuales. La barra de nivel, las tarjetas y los efectos de sonido responden a las acciones. El silencio se guarda por dispositivo y se respeta la preferencia de movimiento reducido.
 
 **Ampliación del entrenamiento** (1 de enero de 2027)
 
@@ -430,6 +430,7 @@ Quedan pendientes las recomendaciones automáticas por equipo, la comparación h
 - [x] Monedas, tienda, marcos y títulos por rareza y rango. Las correcciones recalculan los premios sin duplicarlos.
 - [x] Campana con avisos por cuenta, filtro de pendientes, acceso a las secciones y recordatorio de misiones dentro del juego según la hora local.
 - [x] Bienvenida única de 20 monedas y título Pionero. Marco Aurora al guardar el primer ejercicio. Felicitaciones, efectos de sonido y animaciones con opción de silencio y movimiento reducido.
+- [x] 78 medallas en 10 colecciones con siete rangos por medalla, búsqueda, filtros y metas visibles. Celebración en grande con sonido por material, animación del ascenso y acceso desde cada aviso. El historial cuenta y las correcciones actualizan el rango sin repetir la celebración.
 
 ### Fase 4 — piloto móvil
 

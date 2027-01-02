@@ -203,7 +203,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
             if (added.length && active) selectExercise(added[0], 'extra');
             setNotice(added.length ? (added.length === 1 ? 'Ejercicio agregado' : added.length + ' ejercicios agregados') + ' a Hoy.' : 'Lista de hoy actualizada.');
             congratulate(result, 'Hoy');
-            if (result.first_addition) void refreshPanel();
+            void refreshPanel();
         } catch { setError('No pudimos guardar los ejercicios de hoy. Reintenta.'); }
         finally { running.current = false; setBusy(false); }
     }
@@ -324,7 +324,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
         {data && mode === 'training' && tab === 'library' && <>
             <NewExercise created={async (code, name, first) => {
                 congratulate({ added: [code], first_addition: first }, 'Biblioteca', name);
-                if (first) void refreshPanel();
+                void refreshPanel();
                 const result = await fetchTraining();
                 setInspected(result.catalog.find(item => item.code === code) ?? null);
                 setNotice('Ya puedes elegir tu ejercicio en Hoy y en el calendario.');

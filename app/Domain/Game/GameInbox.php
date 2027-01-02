@@ -5,14 +5,13 @@ namespace App\Domain\Game;
 use App\Models\Exercise;
 use App\Models\Player;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 final class GameInbox
 {
     private const HOURS = ['morning' => 7, 'afternoon' => 17, 'night' => 20];
 
     /** Rebuild from current facts so expired, claimed or corrected events disappear. */
-    public static function snapshot(Player $player, array $adventure, CarbonImmutable $now): array
+    public static function snapshot(Player $player, array $adventure, CarbonImmutable $now, array $medals): array
     {
         $local = $now->setTimezone($player->timezone);
         $date = $local->toDateString();
@@ -59,19 +58,13 @@ final class GameInbox
             $add('mission:'.$mission->id, 'mission', '¡Misión completada!',
                 $mission->exercise->name.' · +'.$mission->xp_reward.' XP', 'today', $mission->exercise->code);
         }
-        $badges = TrainingProgress::badgeNames();
-        $earned = DB::table('player_badges')->where('player_id', $player->id)
-            ->where('earned_at', '>=', $local->startOfDay()->subDays(6)->utc())
-            ->orderByDesc('earned_at')->pluck('code');
-        foreach ($earned as $code) {
-            if (isset($badges[$code])) {
-                $add('medal:'.$code, 'medal', 'Nueva medalla', $badges[$code], 'medals');
-            }
-        }
-        foreach ($adventure['secrets'] as $secret) {
-            if ($secret['unlocked']) {
-                $add('secret:'.$secret['code'], 'medal', 'Logro secreto descubierto', $secret['name'], 'medals');
-            }
+        $cutoff = $local->subDays(6)->toDateString();
+        $recent = array_filter($medals, fn ($medal) => $medal['tier'] > 0 && $medal['date'] >= $cutoff);
+        usort($recent, fn ($a, $b) => [$b['pending'], $b['date'], $b['tier']] <=> [$a['pending'], $a['date'], $a['tier']]);
+        foreach ($recent as $medal) {
+            $id = 'medal:'.$medal['code'].':'.$medal['tier'];
+            $title = $medal['previous'] ? '¡Medalla mejorada!' : '¡Nueva medalla!';
+            $add($id, 'medal', $title, $medal['name'].' · '.$medal['rank'], 'medals');
         }
         if ($player->first_addition_at) {
             $add('aurora', 'frame', '¡Desbloqueaste el marco Aurora!', 'Tu primer ejercicio agregado tiene premio.', 'gifts');

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Game;
 use App\Domain\Game\Adventure;
 use App\Domain\Game\GameInbox;
 use App\Domain\Game\LogEntry;
+use App\Domain\Game\MedalBook;
 use App\Domain\Game\TrainingJournal;
+use App\Domain\Game\TrainingProgress;
 use App\Domain\Game\WorkoutControl;
 use App\Http\Controllers\Controller;
 use App\Models\Player;
@@ -27,21 +29,43 @@ final class JournalController extends Controller
         return $player;
     }
 
+    private function snapshot(Player $player, CarbonImmutable $now): array
+    {
+        $report = TrainingJournal::report($player, $now);
+        $stats = TrainingProgress::stats($player);
+        $adventure = Adventure::state($player, $report, $now, $stats);
+        $medals = MedalBook::collect($player, $report, $stats, $adventure);
+        unset($report['medal_counts']);
+
+        return [$report, $adventure, $medals];
+    }
+
+    public function celebrate(Request $request): JsonResponse
+    {
+        abort_if($request->all() !== [], 422);
+
+        return DB::transaction(function () use ($request) {
+            $player = $this->player($request, true);
+            [, , $medals] = $this->snapshot($player, CarbonImmutable::now('UTC'));
+
+            return response()->json(['events' => MedalBook::celebrate($player, $medals)]);
+        });
+    }
+
     public function index(Request $request): JsonResponse
     {
         $player = $this->player($request);
         $now = CarbonImmutable::now('UTC');
-        $report = TrainingJournal::report($player, $now);
+        [$report, $adventure, $medals] = $this->snapshot($player, $now);
         $body = DB::table('physique_entries')->where('player_id', $player->id)->orderByDesc('local_date')
             ->selectRaw('id, local_date, weight_kg, arm, waist, chest, thigh, calf, CASE WHEN photo IS NULL THEN 0 ELSE 1 END as has_photo')
             ->get();
 
-        $adventure = Adventure::state($player, $report, $now);
-
         return response()->json($report + [
             'body' => $body,
             'adventure' => $adventure,
-            'inbox' => GameInbox::snapshot($player, $adventure, $now),
+            'medals' => $medals,
+            'inbox' => GameInbox::snapshot($player, $adventure, $now, $medals),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -61,7 +85,7 @@ final class JournalController extends Controller
     {
         $data = $request->validate([
             'slot' => ['required_without:read', 'prohibits:read', 'in:open,morning,afternoon,night,off'],
-            'read' => ['required_without:slot', 'array', 'list', 'min:1', 'max:48'],
+            'read' => ['required_without:slot', 'array', 'list', 'min:1', 'max:128'],
             'read.*' => ['string', 'distinct', 'max:90'],
         ]);
         abort_if(array_diff(array_keys($request->all()), ['slot', 'read']) !== [], 422);
@@ -73,8 +97,8 @@ final class JournalController extends Controller
             } else {
                 // An older tab can only acknowledge the keys that were actually shown.
                 $now = CarbonImmutable::now('UTC');
-                $adventure = Adventure::state($player, TrainingJournal::report($player, $now), $now);
-                $items = GameInbox::snapshot($player, $adventure, $now)['items'];
+                [, $adventure, $medals] = $this->snapshot($player, $now);
+                $items = GameInbox::snapshot($player, $adventure, $now, $medals)['items'];
                 $visible = array_column($items, 'id');
                 $read = array_intersect($data['read'], $visible);
                 $known = array_unique([...$read, ...($player->notice_reads ?? [])]);

@@ -128,6 +128,100 @@ class GameJournalTest extends TestCase
         $this->assertArrayHasKey('aurora', $this->notices());
     }
 
+    private function medals(): array
+    {
+        return array_column($this->getJson('/juego/panel')->assertOk()->json('medals'), null, 'code');
+    }
+
+    public function test_celebrations_are_unique_per_account_and_persist_through_corrections(): void
+    {
+        $url = '/juego/medallas/celebrar';
+        $this->postJson($url)->assertUnauthorized();
+        $owner = $this->createCharacter();
+        $this->postJson($url, ['tier' => 7])->assertUnprocessable();
+        $medals = $this->medals();
+        $this->assertCount(78, $medals);
+        $this->assertCount(10, array_unique(array_column($medals, 'group')));
+        $this->assertSame('Piedra', $medals['first_avatar']['rank']);
+        $this->assertSame([], $medals['triad']['goals']);
+        foreach ($medals as $medal) {
+            if ($medal['group'] !== 'Secretas') {
+                $this->assertCount(7, array_unique($medal['goals']));
+                $ordered = $medal['goals'];
+                sort($ordered);
+                $this->assertSame($ordered, $medal['goals']);
+            }
+        }
+        $this->postJson($url)->assertOk()->assertJsonCount(1, 'events')->assertJsonPath('events.0.code', 'first_avatar');
+        $this->postJson($url)->assertOk()->assertJsonCount(0, 'events');
+        $id = $this->activity('walking', ['minutes' => 10]);
+        $this->postJson($url)->assertOk()->assertJsonPath('events.0.rank', 'Piedra');
+        $this->putJson('/juego/avisos', ['read' => ['medal:first_cardio:1']])->assertOk();
+        $this->assertTrue($this->notices()['medal:first_cardio:1']['read']);
+        $this->putJson('/juego/actividades/'.$id, ['minutes' => 40])->assertOk();
+        $up = $this->postJson($url)->assertOk()->json('events');
+        $this->assertSame('Bronce', $up[0]['rank']);
+        $this->assertSame(1, $up[0]['previous']);
+        $this->assertFalse($this->notices()['medal:first_cardio:3']['read']);
+        $this->assertArrayNotHasKey('medal:first_cardio:1', $this->notices());
+        $this->putJson('/juego/actividades/'.$id, ['minutes' => 15])->assertOk();
+        $this->assertSame('Hierro', $this->medals()['first_cardio']['rank']);
+        $this->putJson('/juego/actividades/'.$id, ['minutes' => 40])->assertOk();
+        $this->postJson($url)->assertOk()->assertJsonCount(0, 'events');
+        $this->deleteJson('/juego/actividades/'.$id)->assertOk();
+        $this->assertSame(0, $this->medals()['first_cardio']['tier']);
+        $this->createCharacter();
+        $this->postJson($url)->assertOk()->assertJsonCount(1, 'events');
+        $this->actingAs($owner)->postJson($url)->assertOk()->assertJsonCount(0, 'events');
+    }
+
+    public function test_ranks_follow_the_seven_materials_and_stop_at_diamond(): void
+    {
+        $this->createCharacter();
+        foreach ([[1, 'Piedra'], [14, 'Hierro'], [25, 'Bronce'], [50, 'Cobre'], [90, 'Plata'],
+            [180, 'Oro'], [180, 'Oro'], [180, 'Diamante'], [10, 'Diamante']] as [$minutes, $rank]) {
+            $this->activity('walking', compact('minutes'));
+            $this->assertSame($rank, $this->medals()['first_cardio']['rank']);
+        }
+        $events = $this->postJson('/juego/medallas/celebrar')->assertOk()->json('events');
+        $this->assertGreaterThan(1, count($events));
+        $this->assertCount(count($events), array_unique(array_column($events, 'code')));
+        $this->assertSame(7, array_column($events, 'tier', 'code')['first_cardio']);
+        $this->assertSame(720, $this->medals()['first_cardio']['target']);
+        $this->postJson('/juego/medallas/celebrar')->assertJsonCount(0, 'events');
+    }
+
+    public function test_muscles_equipment_and_completed_workouts_use_real_records_only(): void
+    {
+        $this->createCharacter();
+        $this->putJson('/juego/entrenamiento/hoy', ['exercises' => ['bench_press', 'chest_press']])->assertOk();
+        $medals = $this->medals();
+        $this->assertSame(1, $medals['planned']['tier']);
+        $this->assertSame(0, $medals['chest']['current']);
+        $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $set = ['unit' => 'kg', 'load' => 20, 'reps' => 10, 'rpe' => 7, 'rir' => 2];
+        $this->activity('chest_press', $set);
+        $this->activity('bench_press', $set);
+        $id = $this->activity('bench_press', ['load' => 22] + $set);
+        $medals = $this->medals();
+        $this->assertSame(1, $medals['chest']['tier']);
+        $this->assertSame(2, $medals['variety_chest']['current']);
+        $this->assertSame(1, $medals['machine']['current']);
+        $this->assertSame(2, $medals['free']['current']);
+        $this->assertSame(1, $medals['records']['current']);
+        $this->assertSame(3, $medals['rpe']['current']);
+        $this->assertSame(3, $medals['rir']['current']);
+        $this->assertSame(620, $medals['volume']['current']);
+        $this->assertSame(0, $medals['finished']['current']);
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertOk();
+        $this->assertSame(1, $this->medals()['finished']['tier']);
+        $this->deleteJson('/juego/actividades/'.$id)->assertOk();
+        $medals = $this->medals();
+        $this->assertSame(0, $medals['records']['tier']);
+        $this->assertSame(0, $medals['chest']['tier']);
+        $this->assertSame(400, $medals['volume']['current']);
+    }
+
     public function test_run_records_units_effort_and_corrections(): void
     {
         $this->getJson('/juego/panel')->assertUnauthorized();

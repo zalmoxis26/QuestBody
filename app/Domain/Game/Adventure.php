@@ -90,7 +90,7 @@ final class Adventure
         return $count;
     }
 
-    public static function state(Player $player, array $report, CarbonImmutable $now): array
+    public static function state(Player $player, array $report, CarbonImmutable $now, ?array $stats = null): array
     {
         $local = $now->setTimezone($player->timezone);
         $periods = self::periods($local);
@@ -103,14 +103,15 @@ final class Adventure
                 $totals[$id] = ($totals[$id] ?? 0) + $delta;
             }
         }
-        $stats = TrainingProgress::stats($player);
+        $stats ??= TrainingProgress::stats($player);
         $claims = DB::table('game_claims')->where('player_id', $player->id)->orderBy('id')->pluck('coins', 'code');
         $funds = intdiv($stats['total_xp'], 10) + (int) $claims->get('welcome', 0);
-        $chests = 0;
+        $chests = $rewards = 0;
         // Corrections can invalidate a period. Recompute eligibility without issuing another claim.
         foreach ($claims as $code => $coins) {
             $key = explode(':', $code)[0];
             if (isset(self::QUESTS[$key]) && ($totals[$code] ?? 0) >= self::QUESTS[$key][2]) {
+                $rewards++;
                 $funds += $coins;
                 $chests += (int) in_array($key, ['boss', 'season'], true);
             }
@@ -136,6 +137,7 @@ final class Adventure
         $owned = [];
         foreach ($claims as $code => $coins) {
             if ($coins < 0) {
+                $rewards++;
                 $funds += $coins;
                 $owned[$code] = $funds >= 0;
             }
@@ -170,7 +172,7 @@ final class Adventure
             ];
         }
 
-        return compact('quests', 'items', 'streak', 'chests', 'secrets') + [
+        return compact('quests', 'items', 'streak', 'chests', 'rewards', 'secrets') + [
             'welcomed' => $claims->has('welcome'), 'level' => $stats['level'], 'rank' => $stats['rank'],
             'coins' => max(0, $funds), 'shortfall' => max(0, -$funds),
         ];

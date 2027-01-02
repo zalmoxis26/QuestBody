@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, Dumbbell, Play, Timer, Trophy } from 'lucide-react';
 import type { Inbox } from './notification-bell';
-import type { MilestoneBadge, Unit } from './types';
+import type { EvolvingMedal, MilestoneBadge, Unit } from './types';
 import { gameRequest } from './http';
 import { playGameSound } from './game-sound';
 
@@ -33,7 +33,7 @@ export type Adventure = {
     chests: number; secrets: MilestoneBadge[];
 };
 export type Report = {
-    inbox: Inbox;
+    inbox: Inbox; medals: EvolvingMedal[];
     local_date: string; server_time: string; expires_at: string; runs: Run[]; days: Day[];
     previous: Record<string, Previous>; records: (Previous & { code: string; rm: number | null })[];
     milestones: (Previous & { code: string; first: boolean })[]; body: Measurement[]; adventure: Adventure;
