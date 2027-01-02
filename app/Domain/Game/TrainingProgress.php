@@ -23,6 +23,12 @@ class TrainingProgress
         // For timed activities, points are based on duration with a per-record cap.
         $activityXp = (int) (clone $activities)->selectRaw("COALESCE(SUM(CASE WHEN category = 'strength' THEN 10 WHEN minutes > 60 THEN 60 ELSE minutes END), 0) as xp")->value('xp');
         $total += $activityXp;
+        $trainingXp = $total;
+        // The existing unique purchase ledger is the source of truth, including older purchases.
+        $purchases = DB::table('game_claims')->where('player_id', $player->id)
+            ->where('code', 'like', 'buy:%')->where('coins', '<', 0)->pluck('coins');
+        $purchaseXp = (int) $purchases->sum(fn ($coins) => Adventure::purchaseXp(-(int) $coins));
+        $total += $purchaseXp;
         $remaining = $total;
         $level = 1;
         $cost = 100;
@@ -59,6 +65,10 @@ class TrainingProgress
 
         return [
             'total_xp' => $total,
+            'training_xp' => $trainingXp,
+            'purchase_xp' => $purchaseXp,
+            'shop_purchases' => $purchases->count(),
+            'shop_spent' => -(int) $purchases->sum(),
             'level' => $level,
             'level_xp' => $remaining,
             'next_level_cost' => $cost,

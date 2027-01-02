@@ -61,8 +61,9 @@ export default function MedalCelebration({ medals, delay, paused = false }: { me
             <div key={current.code + current.tier} className="qm-reveal" role="status" data-upgraded={!!current.previous}>
                 <Confetti/>
                 <span className="qm-eyebrow"><Sparkles size={17}/>{current.previous ? '¡Medalla mejorada!' : '¡Nueva medalla!'}</span>
-                <div className="qm-stage">
+                <div className="qm-stage" data-tier={current.tier}>
                     <i className="qm-rays"/>
+                    <i className="qm-impact-ring"/><i className="qm-impact-ring qm-impact-ring-late"/>
                     {current.previous > 0 && <MedalArt medal={current} tier={current.previous}/>}
                     <MedalArt medal={current}/>
                     <i className="qm-flash"/>

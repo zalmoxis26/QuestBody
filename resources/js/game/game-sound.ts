@@ -19,7 +19,7 @@ const sounds = {
     resume: [[355, 680, 0, .14, .054], [660, 1080, .07, .12, .034]],
     extend: [[550, 845, 0, .091, .042], [1160, 1230, .063, .11, .031]],
     coins: [[1440, 1390, 0, .23, .042], [2590, 2550, .01, .16, .021], [1870, 1810, .09, .32, .045]],
-    purchase: [[990, 850, 0, .17, .043], [2110, 1910, .018, .12, .03], [1300, 1380, .1, .27, .045]],
+    purchase: [[185, 78, 0, .22, .06, 'triangle'], [1480, 1420, .015, .14, .032], [2430, 2270, .045, .20, .022], [660, 910, .09, .22, .033], [1320, 1360, .17, .35, .028], [2640, 2510, .185, .40, .012]],
     equip: [[230, 85, 0, .13, .083, 'triangle'], [1570, 1260, .025, .13, .027], [830, 1020, .07, .19, .044]],
     rest: [[920, 930, 0, .21, .067], [920, 930, .26, .21, .067], [1230, 1240, .52, .42, .076]],
     chest: [[140, 60, 0, .24, .09, 'triangle'], [640, 1550, .11, .35, .062], [1740, 1630, .28, .46, .034]],
@@ -28,7 +28,7 @@ const sounds = {
     remove: [[480, 215, 0, .12, .054, 'triangle']],
     save: [[540, 795, 0, .09, .05], [980, 1090, .075, .17, .041]],
     set: [[220, 110, 0, .11, .09, 'triangle'], [1420, 1310, .015, .105, .029]],
-    xp: [[523, 540, 0, .13, .04, 'triangle'], [784, 800, .075, .20, .035], [1047, 1055, .16, .30, .025], [2093, 2050, .18, .20, .008]],
+    xp: [[190, 95, 0, .12, .045, 'triangle'], [510, 690, .005, .12, .045, 'triangle'], [1080, 1120, .075, .20, .033], [2160, 2090, .09, .28, .012]],
     stone: [[165, 68, 0, .21, .1, 'triangle'], [430, 195, .016, .16, .074], [760, 610, .13, .17, .04, 'triangle']],
     iron: [[205, 80, 0, .2, .085], [845, 807, .025, .34, .053, 'triangle'], [2160, 1980, .026, .26, .026]],
     bronze: [[240, 94, 0, .24, .085, 'triangle'], [630, 600, .04, .43, .068], [1540, 1490, .044, .4, .029], [995, 950, .17, .27, .033]],
@@ -44,6 +44,7 @@ const sounds = {
 
 let context: AudioContext | null = null;
 let output: GainNode | null = null;
+let noise: AudioBuffer | null = null;
 let enabled = true;
 if (typeof window !== 'undefined') {
     try { enabled = localStorage.getItem('qb-sound') !== 'off'; } catch { /* Optional preference. */ }
@@ -64,7 +65,14 @@ export function prepareGameSound() {
         if (!context || context.state === 'closed') {
             context = new AudioContext();
             output = context.createGain();
-            output.connect(context.destination);
+            const compressor = context.createDynamicsCompressor();
+            compressor.threshold.value = -16;
+            compressor.knee.value = 16;
+            compressor.ratio.value = 4;
+            compressor.attack.value = .004;
+            compressor.release.value = .16;
+            output.connect(compressor).connect(context.destination);
+            noise = null;
         }
         if (context.state === 'suspended') void context.resume().catch(() => {});
     } catch { /* Web Audio may be unavailable. */ }
@@ -79,14 +87,44 @@ export function playGameSound(kind: keyof typeof sounds) {
         lastTap = now;
     }
     playPulses(sounds[kind]);
+    if (kind === 'purchase' || kind === 'level' || kind === 'mission') {
+        playTexture(.018, .22, .026, 650, 3400);
+        playTexture(.19, .30, .014, 3100, 1300);
+    }
 }
 
 // Short low-volume clicks rise with the count, independently of frame rate.
 export function playXpTick(fraction: number) {
     if (!enabled || typeof window === 'undefined') return;
-    const steps = [440, 494, 523, 587, 659, 698, 784, 880];
-    const hz = steps[Math.min(steps.length - 1, Math.max(0, Math.floor(fraction * steps.length)))];
-    playPulses([[hz, hz * 1.015, 0, .1, .027, 'triangle'], [hz * 2, hz * 1.98, .008, .085, .009]]);
+    const f = Math.max(0, Math.min(1, fraction));
+    const hz = 460 * Math.pow(2, f);
+    playPulses([[hz * .74, hz, 0, .086, .038, 'triangle'], [hz * 2, hz * 1.93, .005, .072, .015], [120, 75, 0, .035, .013]]);
+}
+
+// Filtered transients give rewards a soft metallic impact and a rising shimmer.
+function playTexture(delay: number, length: number, volume: number, from: number, to: number) {
+    if (!enabled || !context || !output || context.state !== 'running') return;
+    try {
+        const audio = context;
+        if (!noise) {
+            noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+            const samples = noise.getChannelData(0);
+            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        }
+        const node = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+        const start = audio.currentTime + delay;
+        node.buffer = noise;
+        filter.type = 'bandpass';
+        filter.Q.value = .8;
+        filter.frequency.setValueAtTime(from, start);
+        filter.frequency.exponentialRampToValueAtTime(to, start + length);
+        gain.gain.setValueAtTime(.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + length);
+        node.connect(filter).connect(gain).connect(output);
+        node.start(start); node.stop(start + length);
+        node.onended = () => { node.disconnect(); filter.disconnect(); gain.disconnect(); };
+    } catch { /* Optional sound layer. */ }
 }
 
 function playPulses(pulses: Pulse[]) {
@@ -127,4 +165,6 @@ export function playMedalSound(tier: number) {
     ];
     if (rank >= 5) arpeggio.push([root * 2, root * 2.01, .43, .42, .018]);
     playPulses(arpeggio);
+    playTexture(0, .13 + rank * .025, .022, 440 + rank * 170, 1600 + rank * 260);
+    if (rank >= 3) playTexture(.26, .32 + rank * .04, .013, 3500, 1050);
 }

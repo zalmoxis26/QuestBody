@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, Check, ChevronDown, Coins, Compass, Crown, Eye, Flame, Gem, Hammer, Infinity, LockKeyhole, Mountain, Orbit, Shield, Sparkles, Sun, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { BadgeCheck, Check, ChevronDown, Coins, Compass, Crown, Eye, Flame, Gem, Hammer, Infinity, LockKeyhole, Mountain, Orbit, Shield, Sparkles, Sun, X, Zap, type LucideIcon } from 'lucide-react';
+import type { PurchaseReceipt } from './adventure';
 import { FramePortrait, frameStyle, RankSeal } from './frame-art';
 import { amount, type Adventure, type Cosmetic, type RankRow } from './journal';
 import { playGameSound } from './game-sound';
@@ -9,6 +10,7 @@ export type InventoryTab = typeof inventoryTabs[number];
 type Controls = { busy: boolean; submit: (action: 'buy' | 'equip' | 'unequip', code: string, name: string) => void };
 type Props = Controls & {
     error: string; tab: Exclude<InventoryTab, 'Equipo'>; state: Adventure; portrait: ReactNode; alias?: string;
+    receipt?: PurchaseReceipt | null; dismissReceipt?: () => void;
 };
 const numerals = ['I','II','III','IV','V'];
 const titleIcons: Record<string, LucideIcon> = {
@@ -91,6 +93,14 @@ export default function Wardrobe(props: Props) {
     const [rarity, setRarity] = useState('Todas');
     const [preview, setPreview] = useState('');
     const dialog = useRef<HTMLDialogElement>(null);
+    const receiptCard = useRef<HTMLElement>(null);
+    const receipt = props.receipt;
+    const acquired = receipt && state.items.find(item => item.code === receipt.code);
+    useEffect(() => {
+        if (!receipt) return;
+        dialog.current?.close();
+        receiptCard.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }, [receipt]);
     const frame = state.items.find(item => item.equipped && item.slot === 'frame');
     const title = state.items.find(item => item.equipped && item.slot === 'title');
     const frames = tab === 'Marcos';
@@ -107,6 +117,21 @@ export default function Wardrobe(props: Props) {
         playGameSound('open');
     }
     return <div className="qr-inventory">
+        {receipt && acquired && <article ref={receiptCard} key={receipt.code} className="qr-acquired" style={frameStyle(acquired.code)} aria-label="Compra completada">
+            <button type="button" className="qr-acquired-close" aria-label="Cerrar recompensa de compra" onClick={props.dismissReceipt}><X size={18}/></button>
+            <div className="qr-acquired-art" aria-hidden="true">
+                <div className="qr-acquired-ring"/>
+                {Array.from({length:12}, (_,i) => <i key={i} style={{'--angle': i * 30 + 'deg', '--delay': (i % 4) * 60 + 'ms'} as CSSProperties}/>)}
+                {acquired.slot === 'frame' ? <FramePortrait code={acquired.code}>{portrait}</FramePortrait> : <span className="qr-title-icon"><Crown size={34}/></span>}
+            </div>
+            <div className="qr-acquired-info">
+                <small><BadgeCheck size={14}/> ¡Nuevo en tu colección!</small>
+                <strong>{acquired.name}</strong>
+                <span className="qr-acquired-xp"><Zap size={18} fill="currentColor"/> +{receipt.xp} XP</span>
+                <small><Coins size={13}/> {receipt.price} monedas gastadas</small>
+                <ItemAction item={acquired} coins={state.coins} busy={busy} submit={submit}/>
+            </div>
+        </article>}
         {tab === 'Rangos' ? <RankList {...props} inspect={inspect}/> : <>
             <div className="qr-identity">
                 <FramePortrait code={frame?.code}>{portrait}</FramePortrait>
@@ -135,8 +160,11 @@ export default function Wardrobe(props: Props) {
                             {frames ? <FramePortrait code={item.code}>{portrait}</FramePortrait> : <span className="qr-title-icon"><Icon size={28}/></span>}
                             <strong>{item.name}</strong>
                         </button>
-                        <small>{item.equipped ? 'En uso' : item.available ? 'En tu colección' : item.requirement ? amount(item.requiredXp!) + ' XP' :
-                            item.purchased ? 'Saldo pendiente' : item.price + ' monedas'}</small>
+                        <div className="qr-price">
+                            <small>{item.equipped ? 'En uso' : item.available ? 'En tu colección' : item.requirement ? amount(item.requiredXp!) + ' XP' :
+                                item.purchased ? 'Saldo pendiente' : item.price + ' monedas'}</small>
+                            {!!item.price && !item.purchased && <span className="qr-shop-xp"><Zap size={12}/> +{item.purchaseXp} XP</span>}
+                        </div>
                         <ItemAction item={item} coins={state.coins} busy={busy} submit={submit}/>
                     </article>;
                 })}
@@ -153,6 +181,7 @@ export default function Wardrobe(props: Props) {
                 <small>{sample.available ? sample.equipped ? 'En uso' : 'En tu colección' : sample.requirement ?
                     'Alcanza ' + sample.requirement + ' · Faltan ' + amount(sample.requiredXp! - state.path.xp) + ' XP' :
                     sample.price + ' monedas · Tienes ' + state.coins}</small>
+                {!!sample.price && !sample.purchased && <span className="qr-shop-xp"><Zap size={14}/> +{sample.purchaseXp} XP al comprar</span>}
                 {props.error && <small role="alert">{props.error}</small>}
                 <ItemAction item={sample} coins={state.coins} busy={busy} submit={(action, code, name) => {
                     submit(action, code, name);

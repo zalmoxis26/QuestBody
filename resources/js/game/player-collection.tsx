@@ -132,7 +132,7 @@ export default function PlayerCollection({ portrait, alias, inspectMedal, view, 
             {view === 'progress' && page === 'Rendimiento' && <Performance/>}
             {view === 'progress' && page === 'Cuerpo' && (report ? <Physique today={report.local_date} rows={report.body}/> : <p className="qb-muted">Cargando medidas…</p>)}
             {view === 'progress' && page === 'Retos' && <AdventurePanel/>}
-            {view === 'inventory' && shop !== 'Equipo' && <AdventurePanel shop={shop} portrait={portrait} alias={alias}/>}
+            {view === 'inventory' && shop !== 'Equipo' && <AdventurePanel shop={shop} portrait={portrait} alias={alias} onProgress={onProgress}/>}
             {data && view === 'inventory' && shop === 'Equipo' && <>
                 <p className="qb-collection-caption">{data.items.filter((item) => item.owned).length}/{data.items.length} {data.items.length === 1 ? 'objeto desbloqueado' : 'objetos desbloqueados'}</p>
                 {!data.items.length && <p className="qb-muted">Todavía no hay accesorios disponibles.</p>}

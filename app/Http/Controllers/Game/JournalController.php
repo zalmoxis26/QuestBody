@@ -231,7 +231,14 @@ final class JournalController extends Controller
             $now = CarbonImmutable::now('UTC');
             $report = TrainingJournal::report($player, $now);
 
-            return response()->json(Adventure::apply($player, $report, $now, $data['action'], $data['code']));
+            $before = TrainingProgress::stats($player);
+            $adventure = Adventure::apply($player, $report, $now, $data['action'], $data['code']);
+            $progress = TrainingProgress::stats($player);
+
+            return response()->json($adventure + [
+                'progress' => $progress,
+                'xp_delta' => $progress['total_xp'] - $before['total_xp'],
+            ]);
         });
     }
 }

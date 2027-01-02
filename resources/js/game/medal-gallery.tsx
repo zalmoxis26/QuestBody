@@ -3,7 +3,7 @@ import {
     CalendarDays, CalendarRange, ChartNoAxesCombined, CheckCheck, CircleDot, CircleDashed, Compass,
     Component, FlagTriangleRight, Flower2, Focus, Gauge, Goal, Hammer, Hand, Hexagon, Layers3, LibraryBig,
     ListPlus, Magnet, MountainSnow, MoveHorizontal, Palette, PencilRuler, RefreshCw, Repeat2, Route, Scale, ScanLine,
-    Search, Shapes, ShieldCheck, Sparkle, Sun, Table2, Timer, TimerReset, TrendingUp, Waypoints, Weight,
+    Search, Shapes, ShieldCheck, ShoppingBag, Coins, Sparkle, Sun, Table2, Timer, TimerReset, TrendingUp, Waypoints, Weight,
     Award, BicepsFlexed, CalendarCheck, Check, Crown, Dumbbell, Flame, Footprints, Gem,
     HeartPulse, LockKeyhole, Medal, Mountain, Orbit, PersonStanding, Shield, Sparkles, Star,
     Swords, Target, Trophy, Waves, X, Zap, type LucideIcon,
@@ -13,6 +13,7 @@ import { playGameSound, playMedalSound } from './game-sound';
 import type { EvolvingMedal } from './types';
 
 const symbols: Record<string, LucideIcon> = {
+    shop_collector: ShoppingBag, shop_spender: Coins,
     rank_rookie: Sparkles, rank_athlete: Flame, rank_veteran: Shield, rank_champion: Swords, rank_elite: Gem, rank_legend: Crown,
     repetitions: Repeat2, volume: Weight, power: Hammer, iron_days: ShieldCheck, extras: ListPlus,
     finished: FlagTriangleRight, warmup: Sun, supersets: Layers3, drop: ArrowDownToLine, rpe: Gauge, rir: CircleDashed,
@@ -34,6 +35,7 @@ const symbols: Record<string, LucideIcon> = {
 };
 
 const crests: Record<string, [string, string, string, string]> = {
+    Tienda: ['#ffe6a0', '#d59c43', '#654020', 'M48 5 80 13 89 37 78 72 48 91 18 72 7 37 16 13Z'],
     Entrenamiento: ['#e9a4ff', '#8053bd', '#422a64', 'M48 5 80 16 91 48 80 78 48 91 16 78 5 48 16 16Z'],
     Biblioteca: ['#f89ed2', '#9e508c', '#471747', 'M12 12 48 5 84 12V72L48 91 12 72Z'],
     Equipo: ['#ffbe71', '#cc6a40', '#552939', 'M22 8H74L88 22V74L74 88H22L8 74V22Z'],

@@ -37,7 +37,7 @@ export type PlayerProgress = { total_xp: number; level: number; level_xp: number
 export type Effort = { kind?: 'normal' | 'warmup' | 'superset_a' | 'superset_b' | 'drop'; rpe?: number | null; rir?: number | null };
 export type MissionSet = Effort & { id: number; position: number; reps: number | null; load: string | null; unit: Unit | null; minutes: number | null };
 export type SetInput = Effort & { request_id: string; position: number } & ({ minutes: number } | { reps: number; load: string; unit: Unit });
-export type ProgressHandler = (progress: PlayerProgress, delta?: number, unlocks?: string[], action?: 'mission' | 'activity' | 'set' | 'remove' | 'edit') => void;
+export type ProgressHandler = (progress: PlayerProgress, delta?: number, unlocks?: string[], action?: 'mission' | 'activity' | 'set' | 'remove' | 'edit' | 'purchase') => void;
 export type MissionReward = { xp: number; strength: number; achievement: string | null; item: string | null };
 export type SetResponse = ProgressChange & { replayed: boolean; mission: MissionSummary; reward: MissionReward | null };
 export type TodayResponse = { server_time: string; local_date: string; expires_at: string; missions: MissionSummary[]; progress: PlayerProgress };

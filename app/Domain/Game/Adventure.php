@@ -38,7 +38,7 @@ final class Adventure
 
     private const SEASONS = ['Aurora', 'Jardín solar', 'Marea alta', 'Noche estelar'];
 
-    // Items affect only the profile, never XP or training targets.
+    // Cosmetics grant a one-time XP bonus based on the recorded price.
     private const SHOP = [
         ['mint', 'Pulso menta', 'frame', 'Común', 6, 1],
         ['nova', 'Nebulosa', 'frame', 'Raro', 20, 1],
@@ -74,6 +74,11 @@ final class Adventure
         ['sovereign', 'Soberano solar', 'title', 'Legendario', 95, 1],
         ['immortal', 'Inmortal', 'title', 'Legendario', 150, 1],
     ];
+
+    public static function purchaseXp(int $price): int
+    {
+        return $price > 0 ? min(25, max(5, intdiv($price, 5))) : 0;
+    }
 
     private static function periods(CarbonImmutable $local): array
     {
@@ -126,7 +131,7 @@ final class Adventure
         }
         $stats ??= TrainingProgress::stats($player);
         $claims = DB::table('game_claims')->where('player_id', $player->id)->orderBy('id')->pluck('coins', 'code');
-        $funds = intdiv($stats['total_xp'], 10) + (int) $claims->get('welcome', 0);
+        $funds = intdiv($stats['training_xp'], 10) + (int) $claims->get('welcome', 0);
         $chests = $rewards = 0;
         // Corrections can invalidate a period. Recompute eligibility without issuing another claim.
         foreach ($claims as $code => $coins) {
@@ -187,7 +192,8 @@ final class Adventure
             $available = $price ? ($owned['buy:'.$code] ?? false) : ($requiredXp !== null
                 ? $stats['total_xp'] >= $requiredXp : $stats['level'] >= $level);
             $equipped = $available && ($player->game_style[$slot] ?? null) === $code;
-            $items[] = compact('code', 'name', 'slot', 'rarity', 'price', 'level', 'purchased', 'available', 'equipped', 'requiredXp', 'requirement');
+            $purchaseXp = self::purchaseXp($price);
+            $items[] = compact('code', 'name', 'slot', 'rarity', 'price', 'level', 'purchased', 'available', 'equipped', 'requiredXp', 'requirement', 'purchaseXp');
         }
 
         $streak = self::streak($player, $local, $report['days']);

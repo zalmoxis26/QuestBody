@@ -82,11 +82,11 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         if (!action && !delta) return;
         const id = ++noticeCounter.current;
         const label = action === 'edit' || action === 'remove' || delta < 0 ? 'Registro corregido'
-            : action === 'mission' ? '¡Misión completada!' : action === 'set' ? '¡Buen avance!' : '¡Actividad registrada!';
+            : action === 'purchase' ? '¡Compra recompensada!' : action === 'mission' ? '¡Misión completada!' : action === 'set' ? '¡Buen avance!' : '¡Actividad registrada!';
         if (delta > 0) {
             const before = startingProgress(previous, next, delta);
             setXpNotice(null);
-            setGains(queue => [...queue, { id, before, after: next, delta, label, mission: action === 'mission', unlocks }]);
+            setGains(queue => [...queue, { id, before, after: next, delta, label, mission: action === 'mission', purchase: action === 'purchase', unlocks }]);
             if (next.level > before.level || action === 'mission') setCelebration(Date.now());
         } else {
             if (delta < 0) setGains([]);

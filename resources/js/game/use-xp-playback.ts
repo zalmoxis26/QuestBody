@@ -39,7 +39,7 @@ export function useXpPlayback(gain: XpGain | undefined, queued: boolean, finish:
 
     useEffect(() => {
         if (!gain || !frame?.done) return;
-        const delay = queued ? 90 : gain.after.level > gain.before.level || gain.mission ? 1350 : 850;
+        const delay = queued ? 90 : gain.after.level > gain.before.level || gain.mission || gain.purchase ? 1350 : 850;
         const timer = window.setTimeout(() => finish(gain.id), delay);
         return () => clearTimeout(timer);
     }, [gain, frame?.done, queued, finish]);

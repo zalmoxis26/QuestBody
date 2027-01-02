@@ -1,4 +1,4 @@
-import { Award, Bell, Check, ChevronsUp, Dumbbell, Gem, Gift, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Award, Bell, Check, ChevronsUp, Dumbbell, Gem, Gift, ShoppingBag, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { XpGain } from './xp-timeline';
@@ -6,8 +6,8 @@ import { useXpPlayback } from './use-xp-playback';
 import { playGameSound, setSoundEnabled, soundEnabled } from './game-sound';
 import type { PlayerProgress } from './types';
 
-const effects = { welcome: Gift, aurora: Gem, exercise: Dumbbell, bell: Bell, mission: Trophy };
-export type Celebrate = (effect: Exclude<keyof typeof effects, 'mission'>, label: string, detail: string) => void;
+const effects = { welcome: Gift, aurora: Gem, exercise: Dumbbell, bell: Bell, mission: Trophy, purchase: ShoppingBag };
+export type Celebrate = (effect: Exclude<keyof typeof effects, 'mission' | 'purchase'>, label: string, detail: string) => void;
 export type XpNotice = {
     effect?: keyof typeof effects; detail?: string;
     id: number; delta: number; label: string; unlocks: string[];
@@ -42,7 +42,7 @@ export default function ProgressHud({ progress: confirmed, notice, gain, queued,
     const levelUp = !!(gain && frame && frame.progress.level > gain.before.level);
     const promotion = gain && frame?.done && gain.before.rank !== gain.after.rank ? gain.after.rank : null;
     const shown: XpNotice | null = gain && frame ? {
-        id: gain.id, delta: gain.delta, label: gain.label, effect: gain.mission ? 'mission' : undefined,
+        id: gain.id, delta: gain.delta, label: gain.label, effect: gain.purchase ? 'purchase' : gain.mission ? 'mission' : undefined,
         unlocks: frame.done ? gain.unlocks : [],
     } : notice && notice.id !== dismissed ? notice : null;
     useEffect(() => {
@@ -51,7 +51,7 @@ export default function ProgressHud({ progress: confirmed, notice, gain, queued,
         return () => window.clearTimeout(timeout);
     }, [notice]);
     useEffect(() => { setSound(soundEnabled()); }, [gymMeter]);
-    const large = shown && (levelUp || promotion || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
+    const large = shown && (levelUp || promotion || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora', 'purchase'].includes(shown.effect ?? ''));
     const Icon = levelUp || promotion ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
     const maxed = progress?.level === 50;
     const percent = progress ? progress.level_xp / progress.next_level_cost * 100 : 0;

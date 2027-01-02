@@ -121,6 +121,38 @@ class GameJournalTest extends TestCase
         $this->postJson($url, ['action' => 'equip', 'code' => 'reef'])->assertConflict();
     }
 
+    public function test_shop_rewards_are_server_calculated_once_and_advance_both_medals(): void
+    {
+        $owner = $this->createCharacter();
+        $url = '/juego/aventura';
+        $buy = ['action' => 'buy', 'code' => 'mint'];
+        $this->postJson($url, $buy)->assertConflict();
+        $this->postJson('/juego/avisos/bienvenida')->assertOk();
+        $this->activity('walking', ['minutes' => 60]);
+        $this->activity('walking', ['minutes' => 35]);
+        $this->postJson($url, $buy + ['xp_delta' => 999])->assertUnprocessable();
+        $this->postJson($url, $buy)->assertOk()->assertJsonPath('xp_delta', 5)
+            ->assertJsonPath('progress.total_xp', 100)->assertJsonPath('progress.level', 2)
+            ->assertJsonPath('progress.training_xp', 95)->assertJsonPath('progress.purchase_xp', 5)
+            ->assertJsonPath('coins', 23);
+        $this->assertSame(1, $this->medals()['shop_collector']['tier']);
+        $this->assertSame(6, $this->medals()['shop_spender']['current']);
+        $events = $this->postJson('/juego/medallas/celebrar')->assertOk()->json('events');
+        $this->assertContains('shop_collector', array_column($events, 'code'));
+        $this->assertContains('shop_spender', array_column($events, 'code'));
+        foreach (['buy', 'equip', 'unequip', 'equip'] as $action) {
+            $this->postJson($url, ['action' => $action, 'code' => 'mint'])->assertOk()
+                ->assertJsonPath('xp_delta', 0)->assertJsonPath('coins', 23)->assertJsonPath('progress.total_xp', 100);
+        }
+        $this->postJson($url, ['action' => 'buy', 'code' => 'nova'])->assertOk()
+            ->assertJsonPath('xp_delta', 5)->assertJsonPath('progress.purchase_xp', 10)->assertJsonPath('coins', 3);
+        $this->assertSame(2, $this->medals()['shop_collector']['current']);
+        $this->assertSame(2, $this->medals()['shop_spender']['tier']);
+        $this->createCharacter();
+        $this->assertSame(0, $this->medals()['shop_collector']['current']);
+        $this->actingAs($owner)->getJson('/juego/progreso')->assertOk()->assertJsonPath('progress.purchase_xp', 10);
+    }
+
     public function test_welcome_is_server_priced_once_per_character_and_inbox_is_private(): void
     {
         $url = '/juego/avisos/bienvenida';
@@ -219,8 +251,8 @@ class GameJournalTest extends TestCase
         $owner = $this->createCharacter();
         $this->postJson($url, ['tier' => 7])->assertUnprocessable();
         $medals = $this->medals();
-        $this->assertCount(84, $medals);
-        $this->assertCount(10, array_unique(array_column($medals, 'group')));
+        $this->assertCount(86, $medals);
+        $this->assertCount(11, array_unique(array_column($medals, 'group')));
         $this->assertSame('Piedra', $medals['first_avatar']['rank']);
         $this->assertSame([], $medals['triad']['goals']);
         foreach ($medals as $medal) {

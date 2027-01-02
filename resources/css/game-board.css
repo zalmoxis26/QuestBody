@@ -79,6 +79,8 @@
 /* The counter and the track use the same animation clock. */
 .qb-playing .qb-xp-track i { transition:none; }
 .qb-playing [data-gain=true] .qb-xp-track { box-shadow:0 0 12px #9476f855; }
+.qb-playing [data-gain=true] .qb-xp-track i > span::before { content:''; position:absolute; inset:0; background:linear-gradient(100deg,transparent 12%,#fff8 50%,transparent 80%); animation:qr-xp-sheen .58s ease-out infinite; }
+@keyframes qr-xp-sheen { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
 .qb-playing [data-gain=true] .qb-xp-track i > span {
     position:absolute; inset:0 0 0 auto; background:linear-gradient(90deg,#63dcb2,#caff76);
     border-right:3px solid #fff; box-shadow:0 0 10px #bafd93; border-radius:0 10px 10px 0;
@@ -90,6 +92,7 @@
 }
 .qb-playing .qb-xp-hud:is([data-full=true],.qb-xp-levelup) { border-color:#ffd889; }
 .qb-playing .qb-xp-hud[data-gain=true] .qb-xp-toast b { min-width:6ch; text-align:right; font-variant-numeric:tabular-nums; }
+.qb-playing .qb-xp-toast[data-effect=purchase] { background:linear-gradient(120deg,#474022,#202b30); border-color:#bf9a56; color:#ffe2a0; }
 .qb-sparks { position: absolute; top: 50%; left: 23px; pointer-events: none; }
 .qb-xp-levelup .qb-sparks { left: 50%; }
 .qb-sparks i { position:absolute; width: 4px; height: 8px; border-radius: 3px; background: #d4fa85; animation: qb-spark .84s var(--delay) ease-out both; }

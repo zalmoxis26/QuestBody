@@ -2,7 +2,7 @@ import type { PlayerProgress } from './types';
 
 export type XpGain = {
     id: number; before: PlayerProgress; after: PlayerProgress; delta: number;
-    label: string; mission: boolean; unlocks: string[];
+    label: string; mission: boolean; purchase?: boolean; unlocks: string[];
 };
 
 // Normally both snapshots come directly from Laravel. Rebuild only the starting

@@ -25,7 +25,7 @@ export type Quest = {
 };
 export type Cosmetic = {
     code: string; name: string; slot: 'frame' | 'title'; rarity: string; price: number;
-    requiredXp: number | null; requirement: string | null; level: number; purchased: boolean; available: boolean; equipped: boolean;
+    requiredXp: number | null; requirement: string | null; level: number; purchased: boolean; available: boolean; equipped: boolean; purchaseXp: number;
 };
 export type RankRow = {
     code: string; name: string; label: string; rarity: string; level: number; grade: number;

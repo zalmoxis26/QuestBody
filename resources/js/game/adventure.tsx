@@ -4,6 +4,7 @@ import { dayLabel, useJournal, type Adventure, type Quest } from './journal';
 import { GameError, gameRequest } from './http';
 import Wardrobe, { type InventoryTab } from './wardrobe';
 import { playGameSound } from './game-sound';
+import type { PlayerProgress, ProgressHandler } from './types';
 
 const labels = { bonus: 'Especial del día', weekly: 'Semanal', monthly: 'Mensual', season: 'Temporada', boss: 'Jefe semanal' };
 const symbols = { bonus: Sparkles, weekly: Flame, monthly: Trophy, season: Gem, boss: Swords };
@@ -68,40 +69,50 @@ function QuestCard({ quest, submit, busy }: { quest: Quest; submit: Submit; busy
     </article>;
 }
 
-export default function AdventurePanel({ shop, portrait, alias }: { shop?: Exclude<InventoryTab, 'Equipo'>; portrait?: ReactNode; alias?: string }) {
+export type PurchaseReceipt = { code: string; name: string; xp: number; price: number };
+
+export default function AdventurePanel({ shop, portrait, alias, onProgress }: { shop?: Exclude<InventoryTab, 'Equipo'>; portrait?: ReactNode; alias?: string; onProgress?: ProgressHandler }) {
     const { report, updateAdventure, refresh } = useJournal();
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    const [receipt, setReceipt] = useState<PurchaseReceipt | null>(null);
+    const inFlight = useRef(false);
     const [prize, setPrize] = useState({ name: '', reward: 0 });
     const modal = useRef<HTMLDialogElement>(null);
     const state = report?.adventure;
     if (!state) return <p className="qb-muted">Cargando aventura…</p>;
 
     async function submit(action: Action, code: string, name: string) {
-        if (busy || !state) return;
+        if (inFlight.current || !state) return;
         const quest = state.quests.find(q => q.code === code);
         const item = state.items.find(i => i.code === code);
-        if (action === 'buy' && item && !window.confirm('¿Comprar ' + name + ' por ' + item.price + ' monedas?')) return;
+        if (action === 'buy' && item && !window.confirm('¿Comprar ' + name + ' por ' + item.price + ' monedas? Ganarás +' + item.purchaseXp + ' XP.')) return;
+        inFlight.current = true;
         playGameSound('select');
         setBusy(true); setMessage(''); setError('');
         try {
-            const next = await gameRequest<Adventure>('/juego/aventura', 'POST', { action, code });
+            const next = await gameRequest<Adventure & { progress: PlayerProgress; xp_delta: number }>('/juego/aventura', 'POST', { action, code });
             updateAdventure(next);
+            if (action === 'buy' && item && next.xp_delta > 0) {
+                setReceipt({ code, name, xp: next.xp_delta, price: item.price });
+                onProgress?.(next.progress, next.xp_delta, [], 'purchase');
+                playGameSound('purchase');
+            }
             if (action === 'claim' || action === 'buy') void refresh();
             if (quest && (quest.type === 'boss' || quest.type === 'season')) {
                 playGameSound('chest');
                 setPrize({ name, reward: quest.reward });
                 modal.current?.showModal();
             } else {
-                playGameSound(action === 'claim' ? 'coins' : action === 'buy' ? 'purchase' : action === 'equip' ? 'equip' : 'remove');
+                if (action !== 'buy' || !next.xp_delta) playGameSound(action === 'claim' ? 'coins' : action === 'buy' ? 'select' : action === 'equip' ? 'equip' : 'remove');
                 setMessage(name + ' · ' + (action === 'claim' ? '+' + quest?.reward + ' monedas' :
                     action === 'buy' ? 'Compra guardada. Ya puedes equiparlo.' : action === 'equip' ? 'Equipado' : 'Retirado'));
             }
         } catch (err) {
             setError(err instanceof GameError && err.status === 409 ? 'El saldo o el reto cambió. Revisa el progreso.' : 'No pudimos confirmar la operación. Revisa el inventario.');
             await refresh();
-        } finally { setBusy(false); }
+        } finally { inFlight.current = false; setBusy(false); }
     }
 
     const quests = [...state.quests].sort((a, b) => Number(b.type === 'boss') - Number(a.type === 'boss'));
@@ -114,7 +125,8 @@ export default function AdventurePanel({ shop, portrait, alias }: { shop?: Exclu
         {state.shortfall > 0 && <p className="qb-alert">Una corrección ajustó tu saldo. Recupera {state.shortfall} monedas para reactivar todas tus compras.</p>}
         {message && <p role="status" className="qh-earned">{message}</p>}
         {error && <p role="alert" className="qb-alert">{error}</p>}
-        {shop ? <Wardrobe error={error} key={shop} tab={shop} state={state} submit={submit} busy={busy} portrait={portrait} alias={alias}/> : <>
+        {shop ? <Wardrobe error={error} key={shop} tab={shop} state={state} submit={submit} busy={busy} portrait={portrait} alias={alias}
+            receipt={receipt} dismissReceipt={() => setReceipt(null)}/> : <>
             <small>Los días de descanso del calendario conservan la racha. Reclama tus monedas antes de que termine cada reto y úsalas en Inventario.</small>
             {quests.map(quest => <QuestCard key={quest.code} quest={quest} submit={submit} busy={busy}/>)}
         </>}
