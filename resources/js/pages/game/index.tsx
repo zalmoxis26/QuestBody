@@ -281,7 +281,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                 </section>
             </main>
             {gymVisible && <Journal.Provider value={journal}><GymMode unit={profile?.unit ?? 'kg'} meterRef={setGymMeter}
-                onProgress={updateProgress} onAppearance={setAppearance} celebrate={celebrate} onExit={closeGym}/></Journal.Provider>}
+                onProgress={updateProgress} onExit={closeGym}/></Journal.Provider>}
             {playing && detail && <MedalDetail key={detail.code} medal={detail} close={() => setSelectedMedal(null)}/>}
             {playing && journal.report && <MedalCelebration paused={gymVisible || gains.length > 0} medals={journal.report.medals}
                 delay={xpNotice?.effect === 'welcome' ? 3600 : xpNotice?.effect === 'aurora' ? 2350 : 1250}/>}

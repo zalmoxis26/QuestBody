@@ -153,7 +153,7 @@ final class JournalController extends Controller
         $data = $request->validate([
             'action' => ['required', 'in:focus,target,rest,stop,extend'],
             'code' => ['required_if:action,focus', 'string', 'max:100'],
-            'source' => ['required_if:action,focus', 'in:mission,extra'],
+            'source' => ['required_if:action,focus', 'in:mission,extra,routine'],
             'seconds' => ['required_if:action,target', 'integer', 'in:0,30,60,90,120,180'],
         ]);
 

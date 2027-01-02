@@ -10,12 +10,12 @@ export type Day = {
     records: number; exercises: string[]; muscles: Record<string, number>;
 };
 export type Run = Day & { id: number; started_at: string; ended_at: string | null; seconds: number;
-    focus_code: string | null; focus_name: string | null; focus_source: 'mission' | 'extra' | null;
+    focus_code: string | null; focus_name: string | null; focus_source: 'mission' | 'extra' | 'routine' | null;
     rest_target: number; rest_seconds: number; rest_until: string | null;
 };
-export type Control = { action: 'focus'; code: string; source: 'mission' | 'extra' }
+export type Control = { action: 'focus'; code: string; source: 'mission' | 'extra' | 'routine' }
     | { action: 'target'; seconds: number } | { action: 'rest' | 'stop' | 'extend' };
-type Locate = { code: string; source: 'mission' | 'extra'; token: number };
+type Locate = { code: string; source: 'mission' | 'extra' | 'routine'; token: number };
 export type Previous = { name: string; date: string; load: number; reps: number; unit: Unit | null; minutes: number };
 export type Metric = 'weight_kg' | 'arm' | 'chest' | 'waist' | 'thigh' | 'calf';
 export type Measurement = { id: number; local_date: string; has_photo: number } & Record<Metric, number | string | null>;
@@ -114,7 +114,7 @@ export function useJournalState(enabled: boolean, revision: number) {
             return false;
         } finally { controlling.current = false; setControlBusy(false); }
     }
-    function selectExercise(code: string, source: 'mission' | 'extra') {
+    function selectExercise(code: string, source: 'mission' | 'extra' | 'routine') {
         if (active && (active.focus_code !== code || active.focus_source !== source)) void control({ action: 'focus', code, source });
     }
     function goToMission(code: string) {
@@ -198,7 +198,7 @@ export function WorkoutBar({ visible, onLocate, onGym }: { visible: boolean; onL
     const remaining = until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
     const resting = remaining > 0;
     const restTotal = active ? active.rest_seconds + (until ? Math.max(0, Math.floor((Math.min(now, until) - synced) / 1000)) : 0) : 0;
-    const openCurrent = () => { playGameSound('select'); onLocate(); locateExercise(); };
+    const openCurrent = () => { playGameSound('select'); if (active?.focus_source === 'routine') return onGym(); onLocate(); locateExercise(); };
     function act(input: Control) {
         playGameSound(input.action === 'rest' ? 'pause' : input.action === 'stop' ? 'resume' : input.action === 'extend' ? 'extend' : 'tick');
         void control(input);
@@ -219,7 +219,7 @@ export function WorkoutBar({ visible, onLocate, onGym }: { visible: boolean; onL
                 <div className="qh-current-exercise">
                     <Dumbbell size={20}/><div><small>{resting ? 'En descanso' : 'Ejercicio actual'}</small>
                         <strong>{active.focus_name ?? 'Elige un ejercicio de hoy'}</strong>
-                        <small>{active.focus_name ? (active.focus_source === 'mission' ? 'Misión diaria' : 'Ejercicio extra') : 'Abre un ejercicio para seleccionarlo.'}</small>
+                        <small>{active.focus_name ? (active.focus_source === 'routine' ? 'Rutina' : active.focus_source === 'mission' ? 'Misión diaria' : 'Ejercicio extra') : 'Abre un ejercicio para seleccionarlo.'}</small>
                     </div>{active.focus_name && <button type="button" onClick={openCurrent}>Ver <ArrowDown size={15}/></button>}
                 </div>
                 <div className="qh-rest-title"><span><Timer size={16}/> Descanso automático</span><b>{active.rest_target ? clock(active.rest_target) : 'Desactivado'}</b></div>

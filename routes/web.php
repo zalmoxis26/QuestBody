@@ -32,6 +32,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/juego/avatar', [AvatarController::class, 'update'])->name('game.avatar.update');
     Route::put('/juego/avatar/munecas', [AvatarController::class, 'equipWrist'])->name('game.avatar.wrist');
     Route::get('/juego/progreso', [MissionController::class, 'progressPage'])->name('game.progress');
+    Route::get('/juego/rutina/calendario', [TrainingController::class, 'calendar'])->name('game.training.calendar');
+    Route::put('/juego/rutina/fecha', [TrainingController::class, 'saveDate'])->name('game.training.date');
     Route::get('/juego/rutina', [TrainingController::class, 'index'])->name('game.training.index');
     Route::put('/juego/rutina', [TrainingController::class, 'update'])->name('game.training.update');
     Route::put('/juego/entrenamiento/hoy', [TrainingController::class, 'saveToday'])->name('game.training.today');

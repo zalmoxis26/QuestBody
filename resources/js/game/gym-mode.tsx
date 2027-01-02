@@ -1,52 +1,36 @@
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Dumbbell, List, Plus, RefreshCw, Timer, Trash2, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Dumbbell, List, RefreshCw, Timer, Trash2, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import ExercisePicker, { exerciseGroup, ExerciseIcon } from './exercise-picker';
+import { exerciseGroup, ExerciseIcon } from './exercise-picker';
 import { gameRequest, GameError } from './http';
 import { playGameSound, setSoundEnabled, soundEnabled } from './game-sound';
 import { clock, type Control, type Run, RunSummary, useJournal } from './journal';
 import GymFields, { recordLabel, type GymHistory, type GymRecord, type GymValues } from './gym-fields';
 import { EditEntry, effortLabel } from './set-tools';
-import type { Celebrate } from './progress-hud';
-import type { AvatarAppearance, MissionResponse, MissionSummary, ProgressChange, ProgressHandler, SetCorrection, SetResponse, TodayResponse, TrainingResponse, Unit } from './types';
+import type { ProgressChange, ProgressHandler, TrainingResponse, TrainingExercise, Unit } from './types';
 
-type Source = 'mission' | 'extra';
-type Exercise = MissionSummary['exercise'];
-type Item = { key: string; source: Source; exercise: Exercise; mission?: MissionSummary };
-type Attempt = {
-    item: Item; run: number; requestId: string; position: number; values: GymValues; session?: number;
-};
+type Item = { key: string; source: 'routine'; exercise: TrainingExercise; count: number };
+type Attempt = { item: Item; run: number; requestId: string; values: GymValues; date: string };
 
-function itemKey(source: Source, code: string) { return source + ':' + code; }
-
-function buildPlan(missions: MissionSummary[], routine: TrainingResponse): Item[] {
-    const daily = new Set(missions.map(m => m.exercise.code));
-    const items: Item[] = missions.map(mission => ({ key: itemKey('mission', mission.exercise.code), source: 'mission', exercise: mission.exercise, mission }));
-    const extras = [...new Set([...routine.today, ...(routine.week[routine.weekday - 1] ?? []).filter(code => !daily.has(code))])];
-    for (const code of extras) {
+function buildPlan(routine: TrainingResponse): Item[] {
+    const codes = routine.calendar[routine.weekday - 1].codes;
+    return codes.flatMap(code => {
         const exercise = routine.catalog.find(e => e.code === code);
-        if (exercise) items.push({ key: itemKey('extra', code), source: 'extra', exercise });
-    }
-    return items;
+        const count = routine.activities.filter(a => a.is_routine && a.local_date === routine.local_date
+            && a.exercise_code === code && a.kind !== 'warmup').length;
+        return exercise ? [{ key: code, source: 'routine' as const, exercise, count }] : [];
+    });
 }
 
-function missionDone(mission?: MissionSummary) { return mission?.status === 'completed'; }
-function itemStatus(item: Item, routine: TrainingResponse | null) {
-    if (item.mission) {
-        if (missionDone(item.mission)) return 'Completada';
-        if (item.mission.status === 'expired') return 'Vencida';
-        return item.mission.target_minutes ? item.mission.minutes_done + '/' + item.mission.target_minutes + ' min' : item.mission.sets_done + '/' + item.mission.target_sets + ' series';
-    }
-    const count = routine?.activities.filter(a => a.local_date === routine.local_date && a.exercise_code === item.exercise.code).length ?? 0;
-    return count ? count + ' registro' + (count === 1 ? '' : 's') : 'Extra';
+function itemStatus(item: Item) {
+    return item.count ? item.count + (item.count === 1 ? ' registro' : ' registros') : 'Pendiente';
 }
 
-export default function GymMode({ unit, meterRef, onProgress, onAppearance, celebrate, onExit }: {
+export default function GymMode({ unit, meterRef, onProgress, onExit }: {
     unit: Unit; meterRef: (element: HTMLDivElement | null) => void; onProgress: ProgressHandler;
-    onAppearance: (avatar: AvatarAppearance) => void; celebrate: Celebrate; onExit: () => void;
+    onExit: () => void;
 }) {
     const { report, active, refresh, synced, until, control, controlBusy, controlError } = useJournal();
     const [routine, setRoutine] = useState<TrainingResponse | null>(null);
-    const [missions, setMissions] = useState<MissionSummary[]>([]);
     const [selection, setSelection] = useState('');
     const [loading, setLoading] = useState(true);
     const [planReady, setPlanReady] = useState(false);
@@ -59,7 +43,6 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
     const [sound, setSound] = useState(soundEnabled);
     const [now, setNow] = useState(Date.now);
     const [summary, setSummary] = useState<Run | null>(null);
-    const [showLibrary, setShowLibrary] = useState(false);
     const [saveVersion, setSaveVersion] = useState(0);
     const [dockAction, setDockAction] = useState<HTMLDivElement | null>(null);
     const picker = useRef<HTMLDialogElement>(null);
@@ -67,15 +50,14 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
     const historyVersion = useRef(0);
     const planVersion = useRef(0);
     const startId = useRef('');
-    const initialFocus = useRef(active?.focus_code && active.focus_source ? itemKey(active.focus_source, active.focus_code) : '');
+    const initialFocus = useRef(active?.focus_source === 'routine' ? active.focus_code : null);
     const previousTab = useRef<HTMLButtonElement>(null);
 
-    const plan = routine ? buildPlan(missions, routine) : [];
+    const plan = routine ? buildPlan(routine) : [];
     const current = plan.find(item => item.key === selection) ?? plan.find(item => item.key === initialFocus.current)
-        ?? plan.find(item => !missionDone(item.mission) && item.mission?.status !== 'expired') ?? plan[0];
+        ?? plan.find(item => !item.count) ?? plan[0];
     const currentIndex = current ? plan.indexOf(current) : -1;
     const code = current?.exercise.code;
-    const currentMission = current?.mission;
     const locked = busy || controlBusy || loading;
     const disabled = locked || !!pending || !planReady;
 
@@ -83,20 +65,15 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
         const version = ++planVersion.current;
         setLoading(true);
         try {
-            const [today, next] = await Promise.all([
-                gameRequest<TodayResponse>('/juego/misiones/hoy', 'POST'),
-                gameRequest<TrainingResponse>('/juego/rutina'),
-            ]);
-            if (today.local_date !== next.local_date) throw Error('Cambió el día.');
+            const next = await gameRequest<TrainingResponse>('/juego/rutina');
             if (version !== planVersion.current) return false;
-            setMissions(today.missions); setRoutine(next); setPlanReady(true);
-            onProgress(today.progress);
+            setRoutine(next); setPlanReady(true);
             return true;
         } catch {
             if (version === planVersion.current) { setPlanReady(false); setError('No pudimos actualizar tu rutina. Reintenta.'); }
             return false;
         } finally { if (version === planVersion.current) setLoading(false); }
-    }, [onProgress]);
+    }, []);
 
     const loadHistory = useCallback(async (exerciseCode: string) => {
         const version = ++historyVersion.current;
@@ -152,34 +129,10 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
             await control({ action: 'focus', source: item.source, code: item.exercise.code });
         }
     }
-    function openPicker(library = false) {
-        setShowLibrary(library); setError('');
+    function openPicker() {
+        setError('');
         playGameSound('open');
         picker.current?.showModal();
-    }
-
-    async function addExercise(exercise: Exercise) {
-        if (running.current || disabled) return;
-        const existing = plan.find(item => item.exercise.code === exercise.code && item.source === 'extra')
-            ?? plan.find(item => item.exercise.code === exercise.code && !missionDone(item.mission));
-        if (existing) { await choose(existing); return; }
-        running.current = true; setBusy(true); setError('');
-        try {
-            const fresh = await gameRequest<TrainingResponse>('/juego/rutina');
-            if (fresh.today.includes(exercise.code)) {
-                await loadPlan();
-            } else {
-                const next = await gameRequest<{ first_addition: boolean; added: string[] }>('/juego/entrenamiento/hoy', 'PUT',
-                    { exercises: [...fresh.today, exercise.code] });
-                if (next.added.length) celebrate(next.first_addition ? 'aurora' : 'exercise', '¡Ejercicio agregado!', exercise.name);
-                await loadPlan();
-            }
-            setSelection(itemKey('extra', exercise.code));
-            picker.current?.close();
-            if (active) await control({ action: 'focus', source: 'extra', code: exercise.code });
-            await refresh();
-        } catch { setError('No pudimos añadir el ejercicio. Revisa tu lista y reintenta.'); }
-        finally { running.current = false; setBusy(false); }
     }
 
     async function start() {
@@ -213,42 +166,27 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
     }
 
     const countFor = (item: Item) => history?.exercise_code === item.exercise.code ? history.current.filter(row => row.source === item.source).length : 0;
-    const position = currentMission ? currentMission.sets_done + 1 : current ? countFor(current) + 1 : 1;
+    const position = current ? countFor(current) + 1 : 1;
     const historyValid = !!history && history.exercise_code === code && history.run_id === (active?.id ?? null) && history.local_date === routine?.local_date;
 
     async function save(values?: GymValues): Promise<boolean> {
         if (running.current || locked || (!pending && (!values || !active || !current || !historyValid || !planReady))) return false;
         let attempt = pending;
         if (!attempt && active && current && values) {
-            attempt = { item: current, run: active.id, requestId: crypto.randomUUID(), position, values, session: current.mission?.session?.id };
+            attempt = { item: current, run: active.id, requestId: crypto.randomUUID(), values, date: routine!.local_date };
         }
         if (!attempt) return false;
-        const { item, run, requestId, position: setPosition, values: input } = attempt;
+        const { item, run, requestId, date, values: input } = attempt;
         running.current = true; setBusy(true); setPending(attempt); setError(''); setMessage('');
         let confirmed = false;
         try {
-            let result: ProgressChange & { replayed: boolean };
-            const payload = { ...input, request_id: requestId, training_run_id: run };
-            if (item.mission) {
-                let session = attempt.session;
-                if (!session) {
-                    const opened = await gameRequest<MissionResponse>('/juego/misiones/' + item.mission.id + '/sesion', 'POST');
-                    session = opened.mission.session?.id;
-                    if (!session) throw new GameError(409, 'Misión no disponible.');
-                    attempt = { ...attempt, session }; setPending(attempt);
-                }
-                const saved = await gameRequest<SetResponse>('/juego/sesiones/' + session + '/series', 'POST', { ...payload, position: setPosition });
-                setMissions(items => items.map(m => m.id === saved.mission.id ? saved.mission : m));
-                result = saved;
-                confirmed = true;
-                onProgress(saved.progress, saved.xp_delta, saved.unlocks, saved.replayed ? undefined : saved.reward ? 'mission' : 'set');
-            } else {
-                result = await gameRequest<ProgressChange & { replayed: boolean }>('/juego/actividades', 'POST', { ...payload, exercise_code: item.exercise.code });
-                confirmed = true;
-                onProgress(result.progress, result.xp_delta, result.unlocks, result.replayed ? undefined : 'activity');
-            }
+            const result = await gameRequest<ProgressChange & { replayed: boolean }>('/juego/actividades', 'POST', {
+                ...input, request_id: requestId, training_run_id: run, routine_date: date, exercise_code: item.exercise.code,
+            });
+            confirmed = true;
+            onProgress(result.progress, result.xp_delta, result.unlocks, result.replayed ? undefined : 'activity');
             setPending(null);
-            setMessage(result.replayed ? 'Registro confirmado' : item.mission && result.xp_delta > 0 ? '¡Misión completada! +' + result.xp_delta + ' XP' : result.xp_delta > 0 ? 'Registrado · +' + result.xp_delta + ' XP' : '¡Serie guardada!');
+            setMessage(result.replayed ? 'Registro confirmado' : 'Registrado · +' + result.xp_delta + ' XP');
             await Promise.all([refresh(), loadPlan(), loadHistory(item.exercise.code)]);
             setSaveVersion(v => v + 1);
             return true;
@@ -273,7 +211,6 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
         running.current = true; setBusy(true);
         try {
             onProgress(result.progress, result.xp_delta, result.unlocks, 'edit');
-            if ('avatar' in result) onAppearance((result as SetCorrection).avatar);
             setMessage('Registro corregido');
             await refreshAll();
         } finally { running.current = false; setBusy(false); }
@@ -286,7 +223,6 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
             const path = row.session_id === null ? '/juego/actividades/' : '/juego/sesiones/' + row.session_id + '/series/';
             const result = await gameRequest<ProgressChange>(path + row.id, 'DELETE');
             onProgress(result.progress, result.xp_delta, [], 'remove');
-            if ('avatar' in result) onAppearance((result as SetCorrection).avatar);
             setMessage('Registro eliminado');
             await refreshAll();
         } catch { setError('No pudimos confirmar la eliminación. Actualiza tu registro.'); }
@@ -302,9 +238,8 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
     const remaining = Math.max(0, Math.ceil((until - now) / 1000));
     const medals = report?.medals.filter(m => m.pending).length ?? 0;
     const entries = current && historyValid && history.today.filter(row => row.source === current.source) || [];
-    const available = current && !missionDone(currentMission) && currentMission?.status !== 'expired';
     const formDisabled = disabled || !historyValid;
-    const complete = missions.filter(m => missionDone(m)).length;
+    const complete = plan.filter(item => item.count > 0).length;
 
     return <section className="qg-mode" aria-label="Modo gimnasio">
         <header className="qg-header">
@@ -330,32 +265,25 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
                 <RunSummary run={summary}/>{medals > 0 && <p>{medals} medallas listas para celebrar al volver a QuestBody.</p>}
                 <button className="qg-primary" type="button" onClick={exit}>Volver al juego <ArrowRight size={19}/></button></div>}
             {!summary && <>
-                <button ref={previousTab} type="button" className="qg-plan-toggle" onClick={() => openPicker()} disabled={disabled || !routine}>
+                <button ref={previousTab} type="button" className="qg-plan-toggle" onClick={() => openPicker()} disabled={disabled || !plan.length}>
                     <List size={20}/><div><strong>{plan.length ? 'Ejercicio ' + (currentIndex + 1) + ' de ' + plan.length : 'Tu entrenamiento de hoy'}</strong>
-                        <small>{complete}/{missions.length} misiones completadas</small></div>
+                        <small>{complete}/{plan.length} ejercicios realizados</small></div>
                     <span>Cambiar <ChevronDown size={16}/></span>
                 </button>
                 {loading && !routine && <p role="status" className="qg-empty">Cargando ejercicios…</p>}
                 {routine && !current && <div className="qg-empty"><Dumbbell size={32}/><h2>Sin ejercicios para hoy</h2>
-                    <p>Si planeas entrenar, elige un ejercicio de tu biblioteca.</p>
-                    <button className="qg-primary" type="button" onClick={() => openPicker(true)} disabled={disabled}><Plus size={19}/> Elegir ejercicio</button></div>}
+                    <p>Programa tu rutina desde Entrenar → Calendario.</p>
+                    <button className="qg-primary" type="button" onClick={exit}>Volver a QuestBody</button></div>}
                 {current && <>
                     <div className="qg-exercise">
                         <ExerciseIcon exercise={current.exercise}/>
-                        <div><small>{current.source === 'mission' ? 'Misión diaria · ' + itemStatus(current, routine) : 'Ejercicio extra'}</small>
+                        <div><small>{'Rutina · ' + itemStatus(current)}</small>
                             <h2>{current.exercise.name}</h2><p>{exerciseGroup(current.exercise)} · {current.exercise.equipment}</p></div>
                     </div>
-                    {currentMission && <div className="qg-mission-progress" role="progressbar" aria-label="Progreso de la misión"
-                        aria-valuemin={0} aria-valuemax={currentMission.target_minutes ?? currentMission.target_sets}
-                        aria-valuenow={Math.min(currentMission.target_minutes ?? currentMission.target_sets, currentMission.target_minutes ? currentMission.minutes_done : currentMission.sets_done)}>
-                        <i style={{ width: Math.min(100, currentMission.target_minutes ? 100 * currentMission.minutes_done / currentMission.target_minutes : 100 * currentMission.sets_done / currentMission.target_sets) + '%' }}/>
-                    </div>}
                     {historyError && <p className="qg-warning">No pudimos cargar tus series anteriores. <button type="button" onClick={() => code && void loadHistory(code)}>Reintentar</button></p>}
                     <GymFields key={current.key + ':' + saveVersion} history={historyValid ? history : null} unit={unit} strength={current.exercise.category === 'strength'}
-                        mission={!!currentMission} available={!!available} position={position} onSave={save} onStart={() => void start()}
+                        mission={false} available position={position} onSave={save} onStart={() => void start()}
                         canLog={!!active} disabled={formDisabled || !historyValid} pending={!!pending} dock={dockAction}/>
-                    {currentMission && missionDone(currentMission) && <div className="qg-complete"><CircleCheck size={21}/><strong>Misión completada · +{currentMission.xp_reward} XP</strong>
-                        <button disabled={disabled} type="button" onClick={() => void addExercise(current.exercise)}>Agregar serie extra</button></div>}
                     <div className="qg-log">
                         <h3>Registrado hoy <small>{entries.length} {entries.length === 1 ? 'registro' : 'registros'}</small></h3>
                         {entries.map((row, i) => <div key={row.source + row.id} className="qg-log-row"><Check size={16}/><span>{i + 1}</span>
@@ -368,7 +296,7 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
                     <div className="qg-nav">
                         <button type="button" disabled={disabled || currentIndex <= 0} onClick={() => void choose(plan[currentIndex - 1])}><ChevronLeft size={20}/> Anterior</button>
                         <button type="button" disabled={disabled} onClick={() => currentIndex + 1 < plan.length ? void choose(plan[currentIndex + 1]) : openPicker()}>
-                            {currentIndex + 1 < plan.length ? 'Siguiente ejercicio' : 'Otra actividad'}<ChevronRight size={20}/></button>
+                            {currentIndex + 1 < plan.length ? 'Siguiente ejercicio' : 'Ver rutina'}<ChevronRight size={20}/></button>
                     </div>
                     <details className="qg-technique"><summary>Ver técnica del ejercicio</summary><p>{current.exercise.instructions}</p></details>
                 </>}
@@ -388,19 +316,14 @@ export default function GymMode({ unit, meterRef, onProgress, onAppearance, cele
                     aria-pressed={active.rest_target === value} disabled={disabled} onClick={() => void rest({ action: 'target', seconds: value })}>{value ? clock(value) : 'Off'}</button>)}</div>
             </>}
             <div className="qg-dock-action" ref={setDockAction}/>
-            {!active && current && !available && <button className="qg-primary" type="button" onClick={() => openPicker(true)} disabled={disabled}>Elegir ejercicio <ArrowRight size={18}/></button>}
         </footer>}
         <dialog className="qg-picker" ref={picker} aria-label="Seleccionar ejercicio" onClose={() => previousTab.current?.focus()} onCancel={event => { if (busy) event.preventDefault(); }}>
-            <div className="qg-picker-heading"><div><h2>{showLibrary ? 'Biblioteca' : 'Rutina de hoy'}</h2><small>{showLibrary ? 'Selecciona un ejercicio' : plan.length + ' ejercicios'}</small></div>
+            <div className="qg-picker-heading"><div><h2>Rutina de hoy</h2><small>{plan.length} ejercicios</small></div>
                 <button type="button" className="qg-icon" aria-label="Cerrar ejercicios" disabled={busy} onClick={() => picker.current?.close()}><X size={21}/></button></div>
-            {showLibrary ? routine && <ExercisePicker catalog={routine.catalog} disabled={disabled} onInspect={exercise => void addExercise(exercise)}/> :
                 <div className="qg-picker-list">{plan.map(item => <button type="button" key={item.key} data-selected={item.key === current?.key}
-                    disabled={disabled} onClick={() => void choose(item)}><ExerciseIcon exercise={item.exercise}/><div><strong>{item.exercise.name}</strong><small>{item.source === 'mission' ? 'Misión · ' : ''}{itemStatus(item, routine)}</small></div>
-                    {missionDone(item.mission) ? <CircleCheck size={20}/> : <ChevronRight size={20}/>}</button>)}</div>}
+                    disabled={disabled} onClick={() => void choose(item)}><ExerciseIcon exercise={item.exercise}/><div><strong>{item.exercise.name}</strong><small>{itemStatus(item)}</small></div>
+                    {item.count > 0 ? <CircleCheck size={20}/> : <ChevronRight size={20}/>}</button>)}</div>
             {error && <p className="qg-warning" role="alert">{error}</p>}
-            <button type="button" className="qg-primary" disabled={disabled} onClick={() => { setShowLibrary(v => !v); playGameSound('open'); }}>
-                {showLibrary ? <><ArrowLeft size={18}/> Volver a la rutina</> : <><Plus size={18}/> Agregar ejercicio</>}
-            </button>
         </dialog>
     </section>;
 }

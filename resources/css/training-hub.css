@@ -289,3 +289,23 @@
     .qb-quick-groups button { padding-inline:2px; }
     .qb-quick-heading > div { font-size:13px; }
 }
+
+.qb-playing .qb-training-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.qb-playing .qb-training-tabs button { padding:4px 2px; overflow-wrap:anywhere; }
+.qb-calendar { display:grid; gap:11px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.qb-cal-head,.qb-cal-tools,.qb-cal-key,.qb-cal-key span,.qb-cal-tools button,.qb-cal-head button { display:flex; align-items:center; gap:6px; }
+.qb-cal-head { justify-content:space-between; }
+.qb-cal-head strong,.qb-calendar h4 { text-transform:capitalize; }
+.qb-cal-tools,.qb-cal-key { flex-wrap:wrap; gap:8px 12px; }
+.qb-cal-head button,.qb-cal-tools button { min-height:38px; padding:6px 10px; border:1px solid var(--qb-border); background:#222439; color:#d8cff8; border-radius:11px; font-size:12px; }
+.qb-cal-key,.qb-month > small { color:var(--qb-muted); font-size:11px; text-align:center; }
+.qb-cal-key span:first-child { color:#b8ee87; }
+.qb-cal-key span:nth-child(2) { color:#f6cf80; }
+.qb-playing .qb-week.qb-month { row-gap:6px; }
+.qb-playing .qb-week.qb-month button { position:relative; min-height:48px; align-content:center; padding:5px 0; gap:4px; }
+.qb-playing .qb-week.qb-month button strong { font-size:15px; }
+.qb-playing .qb-week button[data-status=complete]:not([aria-pressed=true]) { color:#b8ee87; background:#1e332d; border-color:#577c4a; }
+.qb-playing .qb-week button[data-status=partial]:not([aria-pressed=true]) { color:#f6cf80; border-color:#836742; }
+.qb-playing .qb-week button[data-status=missed]:not([aria-pressed=true]) { color:#a7a7bd; }
+.qb-playing .qb-month button[data-custom=true]::after { content:''; position:absolute; right:4px; top:5px; width:5px; height:5px; transform:rotate(45deg); background:currentColor; }
+.qb-playing .qb-month button[aria-current=date] { box-shadow:inset 0 0 0 1px var(--qb-accent); }

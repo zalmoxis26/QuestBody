@@ -6,7 +6,6 @@ use App\Models\Exercise;
 use App\Models\MissionTemplate;
 use App\Models\Player;
 use App\Models\PlayerMission;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
 final class DailyPlan
@@ -36,9 +35,7 @@ final class DailyPlan
     /** The caller holds the player lock, shared with session creation and calendar edits. */
     public static function sync(Player $player, LocalDay $day): Collection
     {
-        $index = CarbonImmutable::parse($day->date, 'UTC')->isoWeekday() - 1;
-        $week = self::orderedWeek($player->weekly_routine ?? self::DEFAULT_WEEK);
-        $planned = array_slice($week[$index], 0, 3);
+        $planned = array_slice(RoutineCalendar::codes($player, $day->date), 0, 3);
         $query = $player->missions()->whereDate('local_date', $day->date)
             ->with(['exercise', 'session.sets'])->orderBy('id');
         $current = (clone $query)->lockForUpdate()->get();

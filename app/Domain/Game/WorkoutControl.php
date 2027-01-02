@@ -80,6 +80,10 @@ final class WorkoutControl
     {
         $exercise = Exercise::visibleTo($player)->where('code', $data['code'])->first();
         abort_unless($exercise && $exercise->code === $data['code'], 422);
+        if ($data['source'] === 'routine') {
+            $date = CarbonImmutable::now($player->timezone)->toDateString();
+            abort_unless(in_array($exercise->code, RoutineCalendar::codes($player, $date), true), 422);
+        }
         if ($data['source'] === 'mission') {
             $date = CarbonImmutable::now($player->timezone)->toDateString();
             abort_unless($player->missions()->whereDate('local_date', $date)->where('exercise_id', $exercise->id)->exists(), 422);

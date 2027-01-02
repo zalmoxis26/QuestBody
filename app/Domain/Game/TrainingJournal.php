@@ -23,10 +23,10 @@ final class TrainingJournal
             ->join('exercises as e', 'e.id', '=', 'm.exercise_id')
             ->leftJoin('xp_transactions as x', 'x.player_mission_id', '=', 'm.id')
             ->where('m.player_id', $player->id)
-            ->selectRaw($fields.', DATE(m.local_date) as local_date, m.id as mission, x.xp_delta as award, w.id as session_id');
+            ->selectRaw($fields.', DATE(m.local_date) as local_date, m.id as mission, x.xp_delta as award, w.id as session_id, 0 as is_routine');
         $extras = DB::table('player_activities as s')->join('exercises as e', 'e.id', '=', 's.exercise_id')
             ->where('s.player_id', $player->id)->whereNull('s.deleted_at')
-            ->selectRaw($fields.', DATE(s.local_date) as local_date, NULL as mission, NULL as award, NULL as session_id');
+            ->selectRaw($fields.', DATE(s.local_date) as local_date, NULL as mission, NULL as award, NULL as session_id, s.is_routine');
 
         if ($exerciseId !== null) {
             $sets->where('e.id', $exerciseId);
@@ -99,7 +99,7 @@ final class TrainingJournal
             $isCurrent = $active !== null && $run === $active;
             $entry = [
                 'id' => (int) $row->id,
-                'source' => $row->mission === null ? 'extra' : 'mission',
+                'source' => $row->mission === null ? ($row->is_routine ? 'routine' : 'extra') : 'mission',
                 'session_id' => $row->session_id === null ? null : (int) $row->session_id,
                 'date' => $row->local_date,
                 'load' => $row->load === null ? null : (float) $row->load,

@@ -7,7 +7,7 @@ import { playGameSound } from './game-sound';
 import type { Effort, Unit } from './types';
 
 export type GymRecord = Effort & {
-    id: number; source: 'mission' | 'extra'; session_id: number | null; date: string;
+    id: number; source: 'mission' | 'extra' | 'routine'; session_id: number | null; date: string;
     load: number | null; reps: number | null; unit: Unit | null; minutes: number;
 };
 export type GymHistory = {

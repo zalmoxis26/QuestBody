@@ -23,6 +23,64 @@ class GameTrainingTest extends TestCase
         return $user;
     }
 
+    public function test_calendar_overrides_are_private_date_specific_and_reversible(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-05 07:30:00', 'UTC'));
+        $owner = $this->createCharacter();
+        $week = array_fill(0, 7, ['walking']);
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $url = '/juego/rutina/fecha';
+        $this->putJson($url, ['date' => '2027-01-03', 'codes' => []])->assertUnprocessable();
+        $this->putJson($url, ['date' => '2027-02-29', 'codes' => []])->assertUnprocessable();
+        $this->putJson($url, ['date' => '2027-01-04', 'codes' => ['walking', 'walking']])->assertUnprocessable();
+        $this->putJson($url, ['date' => '2027-01-04', 'codes' => ['unknown']])->assertUnprocessable();
+        $this->putJson($url, ['date' => '2027-01-04', 'codes' => ['hammer_curl']])->assertOk();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('calendar.0.codes', ['hammer_curl'])
+            ->assertJsonPath('week.0', ['walking']);
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions.0.exercise.code', 'hammer_curl');
+        $this->putJson($url, ['date' => '2027-01-04', 'codes' => []])->assertOk();
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonCount(0, 'missions');
+        $this->putJson($url, ['date' => '2027-01-04', 'codes' => null])->assertOk()->assertJsonPath('codes', ['walking']);
+        $this->putJson($url, ['date' => '2028-02-29', 'codes' => []])->assertOk();
+        $month = '/juego/rutina/calendario?month=2028-02';
+        $this->getJson($month)->assertOk()->assertJsonCount(29, 'days')->assertJsonPath('days.28.custom', true)
+            ->assertJsonPath('days.28.status', 'rest')->assertJsonPath('days.21.codes', ['walking']);
+        $this->createCharacter();
+        $this->getJson($month)->assertOk()->assertJsonPath('days.28.custom', false);
+        $this->actingAs($owner)->getJson($month)->assertOk()->assertJsonPath('days.28.custom', true);
+    }
+
+    public function test_gym_routine_is_separate_and_calendar_tracks_real_progress(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
+        $this->createCharacter();
+        $week = array_fill(0, 7, ['bench_press', 'hammer_curl']);
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $input = ['routine_date' => '2027-01-04', 'training_run_id' => $run, 'reps' => 8, 'load' => 15, 'unit' => 'kg'];
+        $log = fn ($code, $kind = 'normal') => $this->postJson('/juego/actividades', $input + [
+            'request_id' => (string) Str::uuid(), 'exercise_code' => $code, 'kind' => $kind,
+        ]);
+        $log('seated_row')->assertConflict();
+        $log('bench_press', 'warmup')->assertCreated();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('calendar.0.status', 'planned');
+        $log('bench_press')->assertCreated();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('calendar.0.status', 'partial')
+            ->assertJsonPath('today', [])->assertJsonPath('calendar.0.done', ['bench_press']);
+        $log('hammer_curl')->assertCreated();
+        $this->assertDatabaseCount('player_missions', 0);
+        $this->getJson('/juego/gimnasio/ejercicios/hammer_curl/historial')->assertOk()->assertJsonPath('today.0.source', 'routine');
+        $id = $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('calendar.0.status', 'complete')->json('activities.0.id');
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-06 19:00:00', 'UTC'));
+        $this->putJson('/juego/rutina', ['week' => array_fill(0, 7, [])])->assertOk();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('calendar.0.status', 'complete')
+            ->assertJsonPath('calendar.1.status', 'missed')->assertJsonPath('calendar.2.status', 'rest');
+        $this->deleteJson('/juego/actividades/'.$id)->assertOk();
+        $this->getJson('/juego/rutina/calendario?month=2027-01')->assertOk()->assertJsonPath('days.3.status', 'partial');
+    }
+
     public function test_routine_is_private_and_syncs_todays_available_missions(): void
     {
         $this->seed(GameContentSeeder::class);

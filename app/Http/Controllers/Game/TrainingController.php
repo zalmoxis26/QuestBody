@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\Adventure;
 use App\Domain\Game\DailyPlan;
+use App\Domain\Game\RoutineCalendar;
 use App\Domain\Game\LocalDay;
 use App\Domain\Game\LogEntry;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class TrainingController extends Controller
         $history = DB::table('player_activities as a')->join('exercises as e', 'e.id', '=', 'a.exercise_id')
             ->where('a.player_id', $player->id)->whereNull('a.deleted_at')
             ->orderByDesc('a.id')->limit(100)
-            ->get(['a.id', 'a.kind', 'a.rpe', 'a.rir', 'a.local_date', 'a.minutes', 'a.reps', 'a.load', 'a.unit', 'a.category', 'e.code as exercise_code', 'e.name'])
+            ->get(['a.id', 'a.is_routine', 'a.kind', 'a.rpe', 'a.rir', 'a.local_date', 'a.minutes', 'a.reps', 'a.load', 'a.unit', 'a.category', 'e.code as exercise_code', 'e.name'])
             ->map(function ($activity) {
                 $activity->xp = TrainingProgress::activityXp($activity->category, (int) $activity->minutes);
 
@@ -56,6 +57,7 @@ class TrainingController extends Controller
             ->where('d.player_id', $player->id)->where('d.local_date', $now->toDateString())->orderBy('d.id')->pluck('e.code')->all();
 
         return response()->json([
+            'calendar' => RoutineCalendar::range($player, $now->startOfWeek(1), 7, $now->toDateString()),
             'week' => DailyPlan::orderedWeek($player->weekly_routine ?? $default),
             'default_week' => $default,
             'weekday' => $now->isoWeekday(),
@@ -66,6 +68,46 @@ class TrainingController extends Controller
             'has_custom_week' => $player->weekly_routine !== null,
             'today' => $today,
         ]);
+    }
+
+    public function calendar(Request $request): JsonResponse
+    {
+        $player = $this->player($request);
+        $month = $request->validate(['month' => ['required', 'date_format:Y-m']])['month'];
+        $now = CarbonImmutable::now($player->timezone);
+        $start = CarbonImmutable::parse($month.'-01', $player->timezone);
+        abort_unless($start->year >= 1970 && $start->year <= 9999, 422);
+
+        return response()->json(['days' => RoutineCalendar::range($player, $start, $start->daysInMonth, $now->toDateString())])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function saveDate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'codes' => ['present', 'nullable', 'array', 'list', 'max:10'],
+            'codes.*' => ['required', 'string', 'distinct:strict', 'max:100'],
+        ]);
+
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            $today = LocalDay::at($player->timezone);
+            $date = $data['date'];
+            abort_if($date < $today->date, 422);
+            $key = ['player_id' => $player->id, 'local_date' => $date];
+            if ($data['codes'] === null) {
+                DB::table('routine_dates')->where($key)->delete();
+            } else {
+                $this->visibleCodes($player, $data['codes']);
+                DB::table('routine_dates')->updateOrInsert($key, ['codes' => json_encode($data['codes'])]);
+            }
+            if ($date === $today->date && $player->missions()->whereDate('local_date', $date)->exists()) {
+                DailyPlan::sync($player, $today);
+            }
+
+            return response()->json(['date' => $date, 'codes' => RoutineCalendar::codes($player, $date)]);
+        });
     }
 
     public function exerciseHistory(Request $request, string $code): JsonResponse
@@ -133,13 +175,15 @@ class TrainingController extends Controller
             $day = LocalDay::at($player->timezone);
             if (! DB::table('routine_revisions')->where('player_id', $player->id)->exists()) {
                 DB::table('routine_revisions')->insert([
-                    'player_id' => $player->id, 'local_date' => '1970-01-01',
+                    'player_id' => $player->id, 'local_date' => '1970-01-01', 'week' => json_encode($previous),
                     'active_days' => json_encode(LogEntry::activeDays($player->weekly_routine ?? DailyPlan::DEFAULT_WEEK)),
                 ]);
             }
+            DB::table('routine_revisions')->where('player_id', $player->id)->whereNull('week')
+                ->update(['week' => json_encode($previous)]);
             DB::table('routine_revisions')->updateOrInsert(
                 ['player_id' => $player->id, 'local_date' => $day->date],
-                ['active_days' => json_encode(LogEntry::activeDays($data['week']))],
+                ['active_days' => json_encode(LogEntry::activeDays($data['week'])), 'week' => json_encode($data['week'])],
             );
             $player->forceFill(['weekly_routine' => $data['week']])->save();
             if ($player->missions()->whereDate('local_date', $day->date)->exists()) {
@@ -189,6 +233,7 @@ class TrainingController extends Controller
             'request_id' => ['required', 'uuid'],
             'exercise_code' => ['required', 'string', 'max:100'],
             'training_run_id' => ['sometimes', 'integer', 'min:1'],
+            'routine_date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
 
         return DB::transaction(function () use ($request, $data): JsonResponse {
@@ -198,7 +243,9 @@ class TrainingController extends Controller
             $values = LogEntry::values($data, $exercise->category !== 'strength', false);
             $existing = DB::table('player_activities')->where('player_id', $player->id)
                 ->where('request_id', $data['request_id'])->first();
+            $routine = isset($data['routine_date']);
             if ($existing) {
+                abort_if((bool) $existing->is_routine !== $routine || ($routine && $existing->local_date !== $data['routine_date']), 409);
                 abort_unless(! $existing->deleted_at && (int) $existing->exercise_id === (int) $exercise->id, 409);
                 abort_if(isset($data['training_run_id']) && (int) $existing->training_run_id !== (int) $data['training_run_id'], 409);
                 foreach ($values as $field => $value) {
@@ -211,7 +258,12 @@ class TrainingController extends Controller
             $date = $now->setTimezone($player->timezone)->toDateString();
             $runId = LogEntry::activeRun($player);
             abort_if(isset($data['training_run_id']) && $runId !== (int) $data['training_run_id'], 409, 'La sesión de entrenamiento cambió.');
+            if ($routine) {
+                abort_unless(isset($data['training_run_id']) && $data['routine_date'] === $date
+                    && in_array($exercise->code, RoutineCalendar::codes($player, $date), true), 409);
+            }
             DB::table('player_activities')->insert([
+                'is_routine' => $routine,
                 'player_id' => $player->id,
                 'exercise_id' => $exercise->id,
                 'request_id' => $data['request_id'],
@@ -221,10 +273,12 @@ class TrainingController extends Controller
                 'training_run_id' => $runId,
                 'recorded_at' => $now,
             ]);
-            WorkoutControl::recorded($player, $exercise, 'extra', $values['kind'], $now);
-            DB::table('player_daily_exercises')->insertOrIgnore([
-                'player_id' => $player->id, 'local_date' => $date, 'exercise_id' => $exercise->id,
-            ]);
+            WorkoutControl::recorded($player, $exercise, $routine ? 'routine' : 'extra', $values['kind'], $now);
+            if (! $routine) {
+                DB::table('player_daily_exercises')->insertOrIgnore([
+                    'player_id' => $player->id, 'local_date' => $date, 'exercise_id' => $exercise->id,
+                ]);
+            }
             $stats = TrainingProgress::stats($player);
             $unlocks = TrainingProgress::newBadges($player, $stats);
 

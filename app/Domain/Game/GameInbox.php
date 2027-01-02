@@ -28,8 +28,7 @@ final class GameInbox
         $pending = $missions->whereIn('status', ['available', 'in_progress'])->pluck('exercise');
         if ($missions->isEmpty()) {
             // The first panel request can finish before the daily assignment request.
-            $week = DailyPlan::orderedWeek($player->weekly_routine ?? DailyPlan::DEFAULT_WEEK);
-            $codes = array_slice($week[$local->isoWeekday() - 1], 0, 3);
+            $codes = array_slice(RoutineCalendar::codes($player, $date), 0, 3);
             $catalog = Exercise::visibleTo($player)->whereIn('code', $codes)->get()->keyBy('code');
             $pending = collect($codes)->map(fn ($code) => $catalog->get($code))->filter()->values();
         }

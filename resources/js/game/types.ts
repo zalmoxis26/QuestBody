@@ -52,7 +52,12 @@ export type EquipmentResponse = { avatar: AvatarAppearance };
 
 export type TrainingCategory = 'strength' | 'cardio' | 'mobility' | 'agility';
 export type TrainingExercise = MissionSummary['exercise'] & { category: TrainingCategory; tips: string | null; alternative: string | null };
+export type CalendarDay = {
+    date: string; codes: string[]; custom: boolean; done: string[];
+    status: 'complete' | 'partial' | 'missed' | 'rest' | 'planned';
+};
 export type TrainingResponse = {
+    calendar: CalendarDay[];
     week: string[][];
     default_week: string[][];
     weekday: number;
@@ -70,6 +75,6 @@ export type EvolvingMedal = {
 };
 export type MilestoneBadge = { group: string; current: number; target: number; code: string; name: string; criterion: string; unlocked: boolean; earned_at: string | null };
 
-export type ActivityRecord = Effort & { id: number; local_date: string; minutes: number; reps: number | null; load: string | number | null; unit: Unit | null; category: TrainingCategory; exercise_code: string; name: string; xp: number };
+export type ActivityRecord = Effort & { is_routine: boolean | number; id: number; local_date: string; minutes: number; reps: number | null; load: string | number | null; unit: Unit | null; category: TrainingCategory; exercise_code: string; name: string; xp: number };
 export type ProgressChange = { unlocks?: string[]; progress: PlayerProgress; xp_delta: number };
 export type SetCorrection = ProgressChange & { mission: MissionSummary; avatar: AvatarAppearance };

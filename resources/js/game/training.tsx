@@ -5,6 +5,7 @@ import type { Effort, Goal } from './types';
 import { CalendarDays, Check, ChevronDown, Clock, Dumbbell, Footprints, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReorderList from './reorder-list';
+import RoutineCalendar, { DayMark, statusText } from './routine-calendar';
 import RoutineQuickFill from './routine-quick-fill';
 import { routineDayLimit } from './routine-fill';
 import ExercisePicker, { EquipmentBadge, exerciseGroup, ExerciseIcon } from './exercise-picker';
@@ -68,7 +69,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
     const [week, setWeek] = useState<string[][]>([]);
     const [todayDraft, setTodayDraft] = useState<string[]>([]);
     const [day, setDay] = useState(0);
-    const [tab, setTab] = useState<'week' | 'library'>('week');
+    const [tab, setTab] = useState<'week' | 'month' | 'library'>('week');
     const [pickerOpen, setPickerOpen] = useState(false);
     const [quickTarget, setQuickTarget] = useState<4 | 6>(4);
     const [todayPicker, setTodayPicker] = useState(false);
@@ -140,7 +141,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
     const exerciseFor = (code: string) => data?.catalog.find((exercise) => exercise.code === code);
     const dayExercises = week[day] ?? [];
     const todayCodes = data?.today ?? [];
-    const extras = (data?.week[data.weekday - 1] ?? []).filter(code => !dailyCodes.includes(code) && !todayCodes.includes(code));
+    const extras = (data?.calendar[data.weekday - 1].codes ?? []).filter(code => !dailyCodes.includes(code) && !todayCodes.includes(code));
     const calendarDates = weekdays.map((_, index) => {
         if (!data) return '';
         const date = new Date(data.local_date + 'T12:00:00Z');
@@ -148,7 +149,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
         return date.toISOString().slice(0, 10);
     });
     const dates = calendarDates.map(date => date ? Number(date.slice(-2)) : '');
-    const todaysLogs = data?.activities.filter((entry) => entry.local_date === data.local_date) ?? [];
+    const todaysLogs = data?.activities.filter((entry) => !entry.is_routine && entry.local_date === data.local_date) ?? [];
     const handledLocate = useRef(0);
     useEffect(() => {
         if (mode !== 'today' || !locate || locate.source !== 'extra' || handledLocate.current === locate.token || !data?.today.includes(locate.code)) return;
@@ -186,6 +187,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
             setWeek(result.week);
             setPickerOpen(false);
             onRoutineSaved();
+            await fetchTraining();
             setNotice('Semana guardada. Conservamos tus misiones iniciadas.');
             window.scrollTo({ top: 0, behavior: 'instant' });
             congratulate(result, 'Semana');
@@ -261,6 +263,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
         </div>
         {mode === 'training' && <div className="qb-training-tabs">
             <button type="button" aria-pressed={tab === 'week'} onClick={() => { playGameSound('navigate'); setTab('week'); }}>Rutina semanal</button>
+            <button type="button" aria-pressed={tab === 'month'} onClick={() => { playGameSound('navigate'); setTab('month'); setNotice(''); }}>Calendario</button>
             <button type="button" aria-pressed={tab === 'library'} onClick={() => { playGameSound('navigate'); setTab('library'); }}>Ejercicios e historial</button>
         </div>}
         {error && <p role="alert" className="qb-alert">{error} <button type="button" disabled={busy} onClick={() => void load()}>Actualizar</button></p>}
@@ -298,21 +301,25 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
             }}/>
             {todaysLogs.some((entry) => !todayCodes.includes(entry.exercise_code)) && <><h4>Otros registros de hoy</h4>{todaysLogs.filter((entry) => !todayCodes.includes(entry.exercise_code)).map((entry) => <RecordRow edited={edited} key={entry.id} entry={entry} busy={busy} remove={(value) => void remove(value)}/>)}</>}
         </>}
+        {data && mode === 'training' && tab === 'month' && <RoutineCalendar data={data} initial={calendarDates[day]}
+            saved={async () => { onRoutineSaved(); await fetchTraining(); }}/>}
         {data && mode === 'training' && tab === 'week' && <>
             <RoutinePresets goal={goal} disabled={busy} catalog={data.catalog} apply={draft => {
                 setWeek(draft); setDay(draft.findIndex(items => items.length > 0));
                 setPickerOpen(false); setNotice('Plantilla lista. Revisa los días y pulsa Guardar semana.');
             }}/>
-            <div className="qb-week" aria-label="Día de la semana">{weekdays.map((label, index) => <button type="button" key={label} aria-pressed={day === index} aria-current={index === data.weekday - 1 ? 'date' : undefined} aria-label={fullDays[index] + ', ' + exerciseCount(week[index]?.length ?? 0)} onClick={() => { playGameSound('tick'); setDay(index); setPickerOpen(false); }}>
-                <span>{label}</span><strong>{dates[index]}</strong><span className="qb-week-dots">{Array.from({length: Math.min(3, week[index]?.length ?? 0)}, (_, i) => <i key={i}/>)}</span>
+            <div className="qb-week" aria-label="Día de la semana">{weekdays.map((label, index) => <button type="button" key={label} data-status={data.calendar[index].status} aria-pressed={day === index} aria-current={index === data.weekday - 1 ? 'date' : undefined} aria-label={fullDays[index] + ', ' + exerciseCount(week[index]?.length ?? 0) + ', ' + statusText(data.calendar[index])} onClick={() => { playGameSound('tick'); setDay(index); setPickerOpen(false); }}>
+                <span>{label}</span><strong>{dates[index]}</strong><DayMark day={data.calendar[index]}/>
             </button>)}</div>
+            <p className="qb-collection-caption">{statusText(data.calendar[day])} · {data.calendar[day].custom ? 'Esta fecha tiene su propio plan.' : 'Semana base · se repite cada semana.'}
+                {' '}<button type="button" className="qb-text-button" onClick={() => setTab('month')}>Ver fecha</button></p>
             <div className="qb-collection-subheading"><h4>{fullDays[day]}{day === data.weekday - 1 ? ' · Hoy' : ''}</h4><button type="button" className="qb-add-exercise" aria-expanded={pickerOpen} onClick={() => { playGameSound(pickerOpen ? 'close' : 'open'); setPickerOpen(!pickerOpen); }} disabled={busy}>{pickerOpen ? <><X size={18}/> Cerrar</> : <><Plus size={18}/> Manual</>}</button></div>
             <RoutineQuickFill key={day} catalog={data.catalog} codes={dayExercises} target={quickTarget} setTarget={setQuickTarget}
                 disabled={busy} change={updateDay} targetDate={calendarDates[day]}
                 history={data.routine_history ?? []}
                 planned={week.flatMap((codes, index) => data.has_custom_week || JSON.stringify(codes) !== JSON.stringify(data.default_week[index])
                     ? [{ date: calendarDates[index], codes }] : [])}/>
-            {dayExercises.length > 0 && <p className="qb-collection-caption">Arrastra el asa o usa las flechas. Los primeros tres son misiones de 60 XP. Se conservan las ya iniciadas.</p>}
+            {dayExercises.length > 0 && <p className="qb-collection-caption">Arrastra el asa o usa las flechas. El gimnasio sigue este orden. Los primeros tres también generan misiones en Hoy.</p>}
             {dayExercises.length ? <ReorderList className="qb-collection-list" entries={dayExercises.map(code => ({ key: code, label: exerciseFor(code)?.name ?? code }))}
                 disabled={busy} change={updateDay} render={code => {
                     const exercise = exerciseFor(code);
@@ -320,7 +327,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
                     const index = dayExercises.indexOf(code);
                     return <div className="qb-routine-entry">
                         {exercise && <ExerciseIcon exercise={exercise}/>}
-                        <div><strong>{label}</strong><small>{index < 3 ? <b>Misión {index + 1}</b> : 'Extra'} · {exercise ? exerciseGroup(exercise) : 'No disponible'}</small>{exercise && <EquipmentBadge exercise={exercise}/>}</div>
+                        <div><strong>{label}</strong><small><b>Ejercicio {index + 1}</b> · {exercise ? exerciseGroup(exercise) : 'No disponible'}</small>{exercise && <EquipmentBadge exercise={exercise}/>}</div>
                         <button type="button" aria-label={'Quitar ' + label} onClick={() => { playGameSound('remove'); updateDay(dayExercises.filter(entry => entry !== code)); }} disabled={busy}><X size={19}/></button>
                     </div>;
                 }}/> : <div className="qb-training-rest"><Footprints size={22}/><div><strong>Día de descanso</strong><small>Agrega ejercicios si quieres cambiar el plan.</small></div></div>}

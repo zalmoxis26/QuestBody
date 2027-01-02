@@ -96,6 +96,8 @@ final class Adventure
             return 0;
         }
         $active = array_fill_keys(array_column($days, 'date'), true);
+        $overrides = DB::table('routine_dates')->where('player_id', $player->id)
+            ->whereBetween('local_date', [$days[0]['date'], $local->toDateString()])->pluck('codes', 'local_date');
         $versions = DB::table('routine_revisions')->where('player_id', $player->id)->orderBy('local_date')->get()->all();
         $default = LogEntry::activeDays($player->weekly_routine ?? DailyPlan::DEFAULT_WEEK);
         $count = 0;
@@ -108,7 +110,9 @@ final class Adventure
             $scheduled = $versions ? json_decode(end($versions)->active_days, true) : $default;
             if (isset($active[$date])) {
                 $count++;
-            } elseif ($day !== $local && in_array($day->isoWeekday(), $scheduled, true)) {
+            } elseif ($day !== $local && (isset($overrides[$date])
+                ? (bool) json_decode($overrides[$date], true)
+                : in_array($day->isoWeekday(), $scheduled, true))) {
                 break;
             }
         }
