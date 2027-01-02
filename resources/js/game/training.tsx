@@ -127,8 +127,8 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
     }, [mode]);
 
     useEffect(() => {
-        if (todayPicker || pickerOpen) picker.current?.scrollIntoView({ block: 'start' });
-    }, [todayPicker, pickerOpen]);
+        if (todayPicker) picker.current?.scrollIntoView({ block: 'start' });
+    }, [todayPicker]);
     useEffect(() => {
         if (opened) openedEntry.current?.scrollIntoView({ block: 'start' });
     }, [opened]);
@@ -314,11 +314,13 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
             <p className="qb-collection-caption">{statusText(data.calendar[day])} · {data.calendar[day].custom ? 'Esta fecha tiene su propio plan.' : 'Semana base · se repite cada semana.'}
                 {' '}<button type="button" className="qb-text-button" onClick={() => setTab('month')}>Ver fecha</button></p>
             <div className="qb-collection-subheading"><h4>{fullDays[day]}{day === data.weekday - 1 ? ' · Hoy' : ''}</h4><button type="button" className="qb-add-exercise" aria-expanded={pickerOpen} onClick={() => { playGameSound(pickerOpen ? 'close' : 'open'); setPickerOpen(!pickerOpen); }} disabled={busy}>{pickerOpen ? <><X size={18}/> Cerrar</> : <><Plus size={18}/> Manual</>}</button></div>
-            <RoutineQuickFill key={day} catalog={data.catalog} codes={dayExercises} target={quickTarget} setTarget={setQuickTarget}
+            {pickerOpen && <div className="qb-picker-panel"><div className="qb-picker-title"><h4>Ejercicios para {fullDays[day]}</h4><button type="button" onClick={() => { playGameSound('select'); setPickerOpen(false); }} aria-label="Cerrar selección"><Check size={20}/></button></div>
+                <ExercisePicker catalog={data.catalog} selected={dayExercises} max={routineDayLimit} disabled={busy} onToggle={(code) => updateDay(toggleCode(dayExercises, code))}/></div>}
+            {!pickerOpen && <RoutineQuickFill key={day} catalog={data.catalog} codes={dayExercises} target={quickTarget} setTarget={setQuickTarget}
                 disabled={busy} change={updateDay} targetDate={calendarDates[day]}
                 history={data.routine_history ?? []}
                 planned={week.flatMap((codes, index) => data.has_custom_week || JSON.stringify(codes) !== JSON.stringify(data.default_week[index])
-                    ? [{ date: calendarDates[index], codes }] : [])}/>
+                    ? [{ date: calendarDates[index], codes }] : [])}/>}
             {dayExercises.length > 0 && <p className="qb-collection-caption">Arrastra el asa o usa las flechas. El gimnasio sigue este orden. Los primeros tres también generan misiones en Hoy.</p>}
             {dayExercises.length ? <ReorderList className="qb-collection-list" entries={dayExercises.map(code => ({ key: code, label: exerciseFor(code)?.name ?? code }))}
                 disabled={busy} change={updateDay} render={code => {
@@ -331,8 +333,6 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
                         <button type="button" aria-label={'Quitar ' + label} onClick={() => { playGameSound('remove'); updateDay(dayExercises.filter(entry => entry !== code)); }} disabled={busy}><X size={19}/></button>
                     </div>;
                 }}/> : <div className="qb-training-rest"><Footprints size={22}/><div><strong>Día de descanso</strong><small>Agrega ejercicios si quieres cambiar el plan.</small></div></div>}
-            {pickerOpen && <div ref={picker} className="qb-picker-panel"><div className="qb-picker-title"><h4>Ejercicios para {fullDays[day]}</h4><button type="button" onClick={() => { playGameSound('select'); setPickerOpen(false); }} aria-label="Cerrar selección"><Check size={20}/></button></div>
-                <ExercisePicker catalog={data.catalog} selected={dayExercises} max={routineDayLimit} disabled={busy} onToggle={(code) => updateDay(toggleCode(dayExercises, code))}/></div>}
             <div className={'qb-training-actions' + (dirty ? ' qb-dirty' : '')}><button type="button" className="qb-secondary" onClick={() => { playGameSound('select'); setWeek(data.default_week.map((entry) => [...entry])); setNotice(''); }} disabled={busy}>Plan inicial</button>
                 <button type="button" className="qb-quest-submit" disabled={busy || !dirty} onClick={() => void saveRoutine()}>{busy ? 'Guardando…' : 'Guardar semana'}</button></div>
             {dirty && <p className="qb-collection-caption">Cambios sin guardar.</p>}

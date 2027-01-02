@@ -332,6 +332,8 @@ class MissionController extends Controller
     {
         $player = $this->player($request);
         $avatar = $player->avatar()->with('wristItem')->firstOrFail();
+        $progress = $this->progress($player);
+        \App\Domain\Game\Gear::unlock($player, $progress['level']);
         $owned = $player->items()->get()->keyBy('item_id');
         $earned = $player->achievements()->get()->keyBy('achievement_id');
         $now = CarbonImmutable::now('UTC');
@@ -364,8 +366,6 @@ class MissionController extends Controller
 
                 return $summary;
             });
-
-        $progress = $this->progress($player);
 
         return response()->json([
             'avatar' => $avatar->appearance(),

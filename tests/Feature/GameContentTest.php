@@ -41,7 +41,7 @@ class GameContentTest extends TestCase
         $this->assertDatabaseCount('exercises', 206);
         $this->assertDatabaseCount('mission_templates', 3);
         $this->assertDatabaseCount('achievements', 1);
-        $this->assertDatabaseCount('items', 1);
+        $this->assertDatabaseCount('items', 21);
         $this->assertDatabaseCount('users', 1);
         $this->assertSame($template->id, MissionTemplate::where('code', 'iron_legs')->firstOrFail()->id);
         $this->assertSame(80, (int) $mission->refresh()->xp_reward);

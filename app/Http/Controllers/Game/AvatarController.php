@@ -47,6 +47,9 @@ class AvatarController extends Controller
 
             $itemId = null;
             if ($data['item_code'] !== null) {
+                if (isset(\App\Domain\Game\Gear::catalog()[$data['item_code']])) {
+                    \App\Domain\Game\Gear::unlock($player, TrainingProgress::stats($player)['level']);
+                }
                 $item = Item::where('code', $data['item_code'])->where('slot', 'wrist')->first();
                 abort_unless($item && $player->items()->where('item_id', $item->id)->exists(), 403, 'No tienes este accesorio.');
                 $itemId = $item->id;

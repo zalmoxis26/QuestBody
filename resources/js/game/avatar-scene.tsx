@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { gearFor } from './gear';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { AvatarAppearance, AvatarCatalog } from './types';
@@ -53,7 +54,8 @@ function makeAthlete() {
     const sole = material('#a9b3c3');
     const wrap = material('#ad83ff', .75);
     const wrapDark = material('#6945b5');
-    const wraps: THREE.Object3D[] = [];
+    const wraps: THREE.Group[] = [];
+    const jewel = material('#ffffff', .26, .35);
 
     // Sculpted lathe torso, broad shoulders and tapered athletic waist.
     const torso = mesh(body, new THREE.LatheGeometry([
@@ -119,6 +121,33 @@ function makeAthlete() {
         for (const y of [-.025, .002, .026]) {
             mesh(band, new THREE.CylinderGeometry(.077, .077, .011, 20), wrapDark, 0, y, 0);
         }
+        // Keep one set of mounted shapes per arm, switching visibility on equip.
+        for (const child of band.children) child.name = 'wrap';
+        const watch = new THREE.Group();
+        watch.name = 'watch';
+        mesh(watch, new THREE.CylinderGeometry(.078, .078, .056, 18), wrapDark);
+        box(watch, wrap, 0, 0, .071, .107, .104, .037, .014);
+        box(watch, eye, 0, 0, .092, .081, .079, .012, .009);
+        box(watch, jewel, 0, .009, .1, .055, .013, .005);
+        box(watch, jewel, -.013, -.013, .1, .029, .009, .005);
+        const beads = new THREE.Group();
+        beads.name = 'beads';
+        for (let i = 0; i < 12; i++) {
+            const angle = i * Math.PI / 6;
+            sphere(beads, i % 2 ? wrapDark : jewel, .078 * Math.sin(angle), 0, .078 * Math.cos(angle), .022, .024, .022);
+        }
+        const guard = new THREE.Group();
+        guard.name = 'guard';
+        mesh(guard, new THREE.CylinderGeometry(.095, .078, .155, 8), wrapDark, 0, .048, 0);
+        for (const y of [-.024, .114]) mesh(guard, new THREE.CylinderGeometry(.097, .095, .018, 8), wrap, 0, y, 0);
+        box(guard, jewel, 0, .046, .089, .064, .064, .02).rotation.z = Math.PI / 4;
+        const glove = new THREE.Group();
+        glove.name = 'glove';
+        sphere(glove, wrapDark, 0, -.064, .014, .083, .095, .068);
+        sphere(glove, wrap, -side * .059, -.05, .032, .034, .062, .037);
+        box(glove, wrap, 0, -.077, .068, .12, .068, .032);
+        mesh(glove, new THREE.CylinderGeometry(.082, .081, .045, 16), jewel, 0, .008, 0);
+        band.add(watch, beads, guard, glove);
         wraps.push(band);
         arms.push({ shoulder, forearm, side });
     }
@@ -133,7 +162,7 @@ function makeAthlete() {
             box(body, seam, x, .187 - i * .017, .087 + i * .038, .105, .015, .015, .005);
         }
     }
-    return { root, body, head, arms, wraps, skin, shirt };
+    return { root, body, head, arms, wraps, wrap, wrapDark, jewel, skin, shirt };
 }
 
 function makeGym(scene: THREE.Scene) {
@@ -325,7 +354,17 @@ export default function AvatarScene({ catalog, selection, celebration, reset, on
                 if (lastAppearance !== fingerprint) {
                     athlete.skin.color.set(state.catalog.skins.find((value) => value.key === state.selection.skin_key)?.color ?? '#b67a51');
                     athlete.shirt.color.set(state.catalog.shirts.find((value) => value.key === state.selection.shirt_key)?.color ?? '#b9ec65');
-                    athlete.wraps.forEach((part) => { part.visible = state.selection.wrist_item_code === 'violet_wraps'; });
+                    const gear = gearFor(state.selection.wrist_item_code);
+                    if (gear) {
+                        athlete.wrap.color.set(gear.light);
+                        athlete.wrapDark.color.set(gear.dark);
+                        athlete.jewel.color.set(gear.light);
+                        athlete.jewel.emissive.set(gear.light).multiplyScalar(.28);
+                    }
+                    athlete.wraps.forEach(band => {
+                        band.visible = !!gear;
+                        band.children.forEach(part => { part.visible = part.name === gear?.kind; });
+                    });
                     lastAppearance = fingerprint;
                 }
                 if (state.reset !== lastReset) {

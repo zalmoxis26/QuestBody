@@ -26,6 +26,32 @@ class GameAvatarTest extends TestCase
         ])->assertOk();
     }
 
+    public function test_level_gear_unlocks_once_and_cannot_be_equipped_by_another_player(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $owner = User::factory()->create();
+        $this->player($owner);
+        $this->putJson('/juego/avatar', $this->selection())->assertOk();
+        $url = '/juego/avatar/munecas';
+        $input = ['item_code' => 'gear_wrap_2'];
+        $this->putJson($url, $input)->assertForbidden();
+        foreach ([1, 2] as $i) {
+            $this->postJson('/juego/actividades', [
+                'exercise_code' => 'walking', 'minutes' => 50, 'request_id' => (string) Str::uuid(),
+            ])->assertCreated();
+        }
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonCount(21, 'items')
+            ->assertJsonPath('items.1.owned', true)->assertJsonPath('items.2.owned', false);
+        $this->putJson($url, $input)->assertOk()->assertJsonPath('avatar.wrist_item_code', 'gear_wrap_2');
+        $this->getJson('/juego/progreso')->assertOk()->assertJsonPath('items.1.equipped', true);
+        $this->assertDatabaseCount('player_items', 1);
+        $this->putJson($url, ['item_code' => 'gear_glove_50'])->assertForbidden();
+        $this->player(User::factory()->create(), 'Other');
+        $this->putJson('/juego/avatar', $this->selection())->assertOk();
+        $this->putJson($url, $input)->assertForbidden();
+        $this->actingAs($owner)->putJson($url, ['item_code' => null])->assertOk()->assertJsonPath('avatar.wrist_item_code', null);
+    }
+
     public function test_avatar_requires_authentication_and_a_profile(): void
     {
         $this->putJson('/juego/avatar', $this->selection())->assertUnauthorized();

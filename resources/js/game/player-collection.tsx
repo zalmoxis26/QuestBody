@@ -5,7 +5,8 @@ import Performance from './performance';
 import Physique from './physique';
 import { useJournal } from './journal';
 import { EditEntry, effortLabel } from './set-tools';
-import { Backpack, CalendarDays, Check, Dumbbell, HeartPulse, Move, LockKeyhole, RefreshCw, Trash2, Trophy } from 'lucide-react';
+import { gearFor, gearStyle } from './gear';
+import { CalendarDays, Check, Dumbbell, HeartPulse, Move, LockKeyhole, RefreshCw, Trash2, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import MedalGallery from './medal-gallery';
 import { playGameSound } from './game-sound';
@@ -33,6 +34,7 @@ function localDate(date: string) {
 export default function PlayerCollection({ portrait, alias, inspectMedal, view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
     const { report, refresh: refreshPanel } = useJournal();
     const [data, setData] = useState<ProgressResponse | null>(null);
+    const [gearFilter, setGearFilter] = useState('Todos');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -136,23 +138,27 @@ export default function PlayerCollection({ portrait, alias, inspectMedal, view, 
             {data && view === 'inventory' && shop === 'Equipo' && <>
                 <p className="qb-collection-caption">{data.items.filter((item) => item.owned).length}/{data.items.length} {data.items.length === 1 ? 'objeto desbloqueado' : 'objetos desbloqueados'}</p>
                 {!data.items.length && <p className="qb-muted">Todavía no hay accesorios disponibles.</p>}
-                <div className="qb-collection-list">
-                    {data.items.map((item) => (
-                        <article className={'qb-loot-card' + (item.owned ? ' qb-loot-owned' : '')} key={item.code}>
-                            <div className="qb-loot-art" aria-hidden="true">
-                                {item.code === 'violet_wraps' ? <div className="qb-wrap-pair"><i/><i/></div> : <Backpack size={30}/>}
-                                {!item.owned && <span className="qb-loot-lock"><LockKeyhole size={14}/></span>}
-                            </div>
-                            <div className="qb-loot-info"><strong>{item.name}</strong><small>Muñecas · Cosmético</small>
-                                {item.equipped ? <span className="qb-loot-equipped"><Check size={13}/> Equipado</span> :
-                                    !item.owned ? <span className="qb-collection-caption">Completa tu primera misión de fuerza</span> : <span className="qb-collection-caption">Disponible</span>}
-                            </div>
-                            <button type="button" className="qb-loot-button" disabled={busy || !item.owned} onClick={() => void toggle(item)}>
-                                {!item.owned ? 'Bloqueado' : item.equipped ? 'Retirar' : 'Equipar'}
-                            </button>
-                        </article>
-                    ))}
+                <div className="qb-gear-tabs" role="group" aria-label="Filtrar accesorios">
+                    {['Todos', 'Mis objetos', 'Por desbloquear'].map(filter => <button key={filter} type="button"
+                        aria-pressed={gearFilter === filter} onClick={() => { playGameSound('tick'); setGearFilter(filter); }}>{filter}</button>)}
                 </div>
+                <div className="qb-gear-grid">
+                    {data.items.filter(item => gearFilter === 'Todos' || item.owned === (gearFilter === 'Mis objetos')).map(item => {
+                        const gear = gearFor(item.code);
+                        return <article key={item.code} style={gearStyle(gear)} className="qb-gear-card" data-equipped={item.equipped}>
+                            <div className="qb-gear-art" aria-hidden="true">
+                                <div className="qb-gear-pair"><i data-gear={gear?.kind}/><i data-gear={gear?.kind}/></div>
+                                {!item.owned && <LockKeyhole size={14}/>}
+                            </div>
+                            <strong>{item.name}</strong>
+                            <button type="button" disabled={busy || !item.owned} onClick={() => void toggle(item)}
+                                aria-label={(item.equipped ? 'Retirar ' : item.owned ? 'Equipar ' : 'Desbloquear ') + item.name}
+                                >{item.equipped ? <><Check size={15}/> Retirar</> : item.owned ? 'Equipar' : gear?.level ? 'Nivel ' + gear.level : 'Primera misión de fuerza'}</button>
+                        </article>;
+                    })}
+                </div>
+                {gearFilter === 'Mis objetos' && !data.items.some(item => item.owned) && <p>Completa tu primera misión de fuerza para obtener las vendas violetas.</p>}
+                {gearFilter === 'Por desbloquear' && data.items.every(item => item.owned) && <p>¡Colección completa!</p>}
             </>}
             {data && view === 'progress' && page === 'Medallas' && <>
                 <div className="qb-scoreboard">

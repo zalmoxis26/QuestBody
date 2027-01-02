@@ -4,6 +4,10 @@ Entrenamiento RPG: convierte tus registros de actividad física en el progreso d
 
 QuestBody conecta el calendario semanal con las misiones diarias. Incluye avatar 3D con respaldo 2D, registro de fuerza y actividades por tiempo, inventario, estadísticas, medallas e historial. Ver [PLAN.md](PLAN.md).
 
+## Equipo de nivel
+
+Ejecuta `php artisan db:seed --class=GameContentSeeder` para actualizar el catálogo. En Inventario → Equipo hay 20 accesorios de nivel además de las vendas violetas. Al consultar el inventario o equipar una pieza se registran los desbloqueos alcanzados, que se conservan en la cuenta. Se usa un accesorio de muñecas a la vez. La portada permite pausar la animación y avanzar los mensajes manualmente.
+
 ## Calendario
 
 En Entrenar → Calendario puedes recorrer los meses, elegir una fecha y guardar su propia lista o un descanso. «Usar semana base» elimina la excepción. La plantilla semanal se mantiene para los demás días. Se respeta la zona horaria del perfil. Las fechas pasadas son de consulta. El indicador verde requiere al menos un registro de trabajo por ejercicio programado. Un círculo discontinuo indica avance parcial. Los calentamientos y registros eliminados no cuentan. Para fechas anteriores a la incorporación del calendario, la plantilla disponible sirve de referencia.

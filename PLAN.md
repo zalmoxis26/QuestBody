@@ -433,6 +433,7 @@ Quedan pendientes las recomendaciones automáticas por equipo, la comparación h
 - [x] XP por compras, recibo animado y medallas Coleccionista y Tesoro invertido. La XP de compra no genera monedas y el historial conserva una sola recompensa por artículo.
 - [x] 86 medallas en 11 colecciones con siete rangos por medalla, búsqueda, filtros y metas visibles. Celebración en grande con sonido por material, animación del ascenso y acceso desde cada aviso. El historial cuenta y las correcciones actualizan el rango sin repetir la celebración.
 
+- [x] Portada animada con mensajes y pausa, selector manual bajo el encabezado del día y 20 accesorios de muñecas por nivel para retratos y avatar 3D.
 - [x] Calendario mensual con excepciones por fecha, descansos y estados de cumplimiento en ambas vistas. El gimnasio muestra únicamente el plan del día y registra sus series por separado.
 - [x] Modo gimnasio compacto sin renderizado 3D, selector de rutina, última visita completa por ejercicio, copia de series con conversión de unidades, registro rápido, descanso y resumen de sesión. Correcciones y reintentos idempotentes conservan la integridad de los registros. Las medallas se celebran al salir del modo.
 

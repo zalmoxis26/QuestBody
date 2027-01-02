@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Backpack, CalendarDays, Check, ChevronDown, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { gearFor } from '@/game/gear';
+import '../../../css/gear.css';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
 import AvatarViewer from '@/game/avatar-viewer';
 import TodayMission from '@/game/today-mission';
@@ -251,7 +253,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                                 <div className="qb-player-desktop"><span className="qb-kicker">Mi personaje</span><h2>{profile?.alias}</h2>{title && <strong className="qh-title">{title}</strong>}</div>
                                 {appearance && !gymVisible && <AvatarViewer frame={frame} catalog={avatarCatalog} selection={appearance} celebration={celebration}
                                     fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
-                                {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
+                                {gearFor(appearance?.wrist_item_code) && <p className="qb-equipped-label"><Check size={15}/> {gearFor(appearance?.wrist_item_code)?.name} · Equipado</p>}
                                 <div className="qb-character-actions">
                                     <button type="button" className="qb-secondary" onClick={() => {playGameSound('select'); setEditingAvatar(true);}}>Editar avatar</button>
                                     <button type="button" className="qb-text-button" onClick={() => {playGameSound('select'); setEditing(true);}}>Editar perfil</button>

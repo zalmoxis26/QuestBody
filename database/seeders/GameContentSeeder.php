@@ -115,6 +115,12 @@ class GameContentSeeder extends Seeder
                 'asset_key' => 'violet_wraps',
             ]);
 
+            foreach (\App\Domain\Game\Gear::catalog() as $code => $gear) {
+                Item::updateOrCreate(['code' => $code], [
+                    'name' => $gear['name'], 'slot' => 'wrist', 'asset_key' => $code,
+                ]);
+            }
+
             Achievement::updateOrCreate(['code' => 'first_iron'], [
                 'name' => 'Primer hierro',
                 'item_id' => $item->id,

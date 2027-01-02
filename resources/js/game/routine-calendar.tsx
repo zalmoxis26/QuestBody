@@ -97,10 +97,10 @@ export default function RoutineCalendar({ data, initial, saved }: {
         {notice && <p role="status" className="qb-equipped-label">{notice}</p>}
         {!selected && !error && <p role="status">Cargando mes…</p>}
         {selected && <>
+            <p className="qb-collection-caption">{statusText(selected)} · {selected.custom ? 'Solo esta fecha' : 'Semana base'}</p>
             <div className="qb-collection-subheading"><h4>{title}</h4>
                 {!past && <button type="button" className="qb-add-exercise" disabled={busy} aria-expanded={manual} onClick={() => setManual(!manual)}>
                     {manual ? <><X size={16}/> Cerrar</> : <><Plus size={16}/> Manual</>}</button>}</div>
-            <p className="qb-collection-caption">{statusText(selected)} · {selected.custom ? 'Solo esta fecha' : 'Semana base'}</p>
             {!past && manual && <ExercisePicker catalog={data.catalog} selected={codes} max={routineDayLimit} disabled={busy}
                 onToggle={code => update(codes.includes(code) ? codes.filter(c => c !== code) : [...codes, code])}/>}
             {!past && !manual && <RoutineQuickFill key={date} catalog={data.catalog} codes={codes} target={target} setTarget={setTarget}
