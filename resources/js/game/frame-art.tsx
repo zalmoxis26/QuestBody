@@ -84,12 +84,17 @@ function Ornament({ code, corners = false }: { code: string; corners?: boolean }
             <path d="M43 0H77L66 1L60 3L54 1Z" fill={metal}/>
         </g>)}
     </svg>;
-    return <svg viewBox="0 0 120 120" className="qr-ornament" aria-hidden="true">
+    return <svg viewBox="0 0 120 120" className="qr-ornament" data-design={code} aria-hidden="true">
         {defs}
         <circle cx="60" cy="60" r="45" fill="none" stroke="#101126" strokeWidth="11"/>
         <circle cx="60" cy="60" r="45" fill="none" stroke={metal} strokeWidth="9"/>
         <circle cx="60" cy="60" r="45" fill="none" stroke={dark} strokeWidth="4.5"/>
         <circle cx="60" cy="60" r="45" fill="none" stroke={light} strokeWidth="1.8" strokeDasharray={count > 8 ? '1 4' : '8 3'}/>
+        {['aurora', 'phoenix', 'cosmos', 'seraph', 'eternity', 'sun'].includes(code) && <g className="qr-orbit">
+            <circle cx="60" cy="60" r="50" fill="none" stroke={light} strokeWidth=".7" strokeDasharray="2 13" opacity=".7"/>
+            <circle cx="60" cy="10" r="2.4" fill={light}/>
+            <circle cx="60" cy="110" r="1.6" fill={mid}/>
+        </g>}
         {Array.from({length:count}, (_,i) => <g key={i} transform={'rotate(' + i * 360 / count + ' 60 60)'}>
             <path d={motifs[motif]} fill={facet} stroke={dark} strokeWidth=".95" strokeLinejoin="round"/>
             <circle cx="60" cy="15" r="1.6" fill={light}/>

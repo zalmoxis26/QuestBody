@@ -28,7 +28,7 @@ const sounds = {
     remove: [[480, 215, 0, .12, .054, 'triangle']],
     save: [[540, 795, 0, .09, .05], [980, 1090, .075, .17, .041]],
     set: [[220, 110, 0, .11, .09, 'triangle'], [1420, 1310, .015, .105, .029]],
-    xp: [[425, 810, 0, .08, .058], [1050, 1320, .055, .13, .053], [2180, 2130, .1, .23, .017]],
+    xp: [[523, 540, 0, .13, .04, 'triangle'], [784, 800, .075, .20, .035], [1047, 1055, .16, .30, .025], [2093, 2050, .18, .20, .008]],
     stone: [[165, 68, 0, .21, .1, 'triangle'], [430, 195, .016, .16, .074], [760, 610, .13, .17, .04, 'triangle']],
     iron: [[205, 80, 0, .2, .085], [845, 807, .025, .34, .053, 'triangle'], [2160, 1980, .026, .26, .026]],
     bronze: [[240, 94, 0, .24, .085, 'triangle'], [630, 600, .04, .43, .068], [1540, 1490, .044, .4, .029], [995, 950, .17, .27, .033]],
@@ -39,7 +39,7 @@ const sounds = {
     promote: [[210, 1290, 0, .27, .055, 'triangle'], [920, 1960, .07, .19, .019]],
     medal: [[780, 930, 0, .34, .058], [1900, 1870, .015, .32, .03], [2810, 2800, .08, .4, .021]],
     mission: [[180, 72, 0, .26, .11, 'triangle'], [420, 1030, 0, .16, .064], [1530, 1510, .12, .36, .055], [3110, 2990, .15, .36, .018]],
-    level: [[160, 58, 0, .4, .12, 'triangle'], [240, 1180, 0, .32, .056], [1030, 1360, .16, .2, .035, 'triangle'], [810, 880, .31, .61, .075], [1760, 1755, .32, .67, .04], [2670, 2640, .37, .53, .022]],
+    level: [[170, 75, 0, .28, .065, 'triangle'], [392, 400, .03, .19, .035, 'triangle'], [523, 530, .13, .22, .04, 'triangle'], [659, 665, .23, .25, .04], [988, 1000, .34, .48, .035], [1976, 1950, .36, .38, .012]],
 } satisfies Record<string, Pulse[]>;
 
 let context: AudioContext | null = null;
@@ -84,8 +84,9 @@ export function playGameSound(kind: keyof typeof sounds) {
 // Short low-volume clicks rise with the count, independently of frame rate.
 export function playXpTick(fraction: number) {
     if (!enabled || typeof window === 'undefined') return;
-    const hz = 490 + 680 * fraction;
-    playPulses([[hz * .7, hz, 0, .076, .035, 'triangle'], [hz * 1.95, hz * 1.7, .004, .053, .012]]);
+    const steps = [440, 494, 523, 587, 659, 698, 784, 880];
+    const hz = steps[Math.min(steps.length - 1, Math.max(0, Math.floor(fraction * steps.length)))];
+    playPulses([[hz, hz * 1.015, 0, .1, .027, 'triangle'], [hz * 2, hz * 1.98, .008, .085, .009]]);
 }
 
 function playPulses(pulses: Pulse[]) {
@@ -115,4 +116,15 @@ const metals = ['stone', 'iron', 'bronze', 'copper', 'silver', 'gold', 'diamond'
 
 export function playMedalSound(tier: number) {
     playGameSound(metals[tier - 1] ?? 'medal');
+    if (!enabled || typeof window === 'undefined') return;
+    const rank = Math.max(1, Math.min(7, tier));
+    const root = [294, 330, 349, 392, 440, 494, 523][rank - 1];
+    const arpeggio: Pulse[] = [
+        [root, root * 1.01, .06, .22, .027, 'triangle'],
+        [root * 1.25, root * 1.255, .17, .27, .027, 'triangle'],
+        [root * 1.5, root * 1.505, .29, .38, .029],
+        [root * 3, root * 2.97, .31, .31, .010],
+    ];
+    if (rank >= 5) arpeggio.push([root * 2, root * 2.01, .43, .42, .018]);
+    playPulses(arpeggio);
 }

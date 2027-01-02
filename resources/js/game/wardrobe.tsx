@@ -56,6 +56,7 @@ function RankList({ state, inspect, busy, submit }: Props & { inspect: (code: st
         <div className="qr-route">
             {path.rows.map((rank,i) => {
                 const title = state.items.find(item => item.code === rank.code)!;
+                const reward = state.items.find(item => item.code === rank.frame);
                 return <article key={rank.code} data-current={path.current === i} style={frameStyle(rank.frame)}>
                     <button className="qr-row" type="button" aria-expanded={open === i} onClick={() => {
                         setOpen(open === i ? null : i); playGameSound(open === i ? 'close' : 'open');
@@ -72,6 +73,10 @@ function RankList({ state, inspect, busy, submit }: Props & { inspect: (code: st
                             <span><small>{rank.grade === 5 ? 'Marco desbloqueado' : 'Marco de ' + rank.name + ' V'}</small><strong>{rank.reward}</strong></span>
                             <span><Eye size={16}/>Probar</span>
                         </button>
+                        {reward && <div className="qr-line qr-rank-frame">
+                            <span>Marco · {reward.name}</span>
+                            <ItemAction busy={busy} submit={submit} item={reward} coins={state.coins}/>
+                        </div>}
                         <div className="qr-line"><span>Título · {rank.label}</span><ItemAction busy={busy} submit={submit} item={title} coins={state.coins}/></div>
                     </div>}
                 </article>;
@@ -150,7 +155,6 @@ export default function Wardrobe(props: Props) {
                     sample.price + ' monedas · Tienes ' + state.coins}</small>
                 {props.error && <small role="alert">{props.error}</small>}
                 <ItemAction item={sample} coins={state.coins} busy={busy} submit={(action, code, name) => {
-                    if (action !== 'buy') dialog.current?.close();
                     submit(action, code, name);
                 }}/>
             </>}
