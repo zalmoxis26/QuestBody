@@ -37,6 +37,97 @@ class GameJournalTest extends TestCase
         return $this->getJson('/juego/rutina')->assertOk()->json('activities.0.id');
     }
 
+    private function notices(): array
+    {
+        return array_column($this->getJson('/juego/panel')->assertOk()->json('inbox.items'), null, 'id');
+    }
+
+    public function test_welcome_is_server_priced_once_per_character_and_inbox_is_private(): void
+    {
+        $url = '/juego/avisos/bienvenida';
+        $this->postJson($url)->assertUnauthorized();
+        $this->putJson('/juego/avisos', ['read' => ['welcome']])->assertUnauthorized();
+        $owner = $this->createCharacter();
+        $equip = ['action' => 'equip', 'code' => 'pioneer'];
+        $this->postJson('/juego/aventura', $equip)->assertUnprocessable();
+        $this->postJson($url, ['coins' => 2000])->assertUnprocessable();
+        $this->putJson('/juego/avisos', ['read' => ['welcome']])->assertOk();
+        $this->postJson($url)->assertExactJson(['granted' => true, 'coins' => 20]);
+        $this->postJson($url)->assertExactJson(['granted' => false, 'coins' => 0]);
+        $this->assertDatabaseCount('game_claims', 1);
+        $this->postJson('/juego/aventura', $equip)->assertOk()->assertJsonPath('coins', 20)
+            ->assertJsonFragment(['name' => 'Pionero', 'equipped' => true]);
+        $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('progress.total_xp', 0);
+        $notices = $this->notices();
+        $this->assertFalse($notices['welcome']['read']);
+        $this->putJson('/juego/avisos', ['read' => array_keys($notices)])->assertOk();
+        $this->assertNotContains(false, array_column($this->notices(), 'read'));
+        $this->createCharacter();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.coins', 0)
+            ->assertJsonPath('adventure.welcomed', false);
+        $this->assertArrayNotHasKey('welcome', $this->notices());
+        $this->postJson($url)->assertJsonPath('granted', true);
+        $this->assertFalse($this->notices()['welcome']['read']);
+        $this->actingAs($owner);
+        $this->assertTrue($this->notices()['welcome']['read']);
+    }
+
+    public function test_reminder_uses_local_time_and_skips_rest_days(): void
+    {
+        $this->createCharacter();
+        $url = '/juego/avisos';
+        $key = 'plan:2027-01-04';
+        $this->assertSame('pendulum_squat', $this->notices()[$key]['exercise']);
+        $this->putJson($url, ['slot' => 'invalid'])->assertUnprocessable();
+        $this->putJson($url, ['read' => [$key], 'slot' => 'open'])->assertUnprocessable();
+        $this->putJson($url, ['slot' => 'afternoon'])->assertOk();
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('inbox.next_at', '2027-01-04T17:00:00-08:00');
+        $this->assertArrayNotHasKey($key, $this->notices());
+        $this->travel(6)->hours();
+        $this->assertFalse($this->notices()[$key]['read']);
+        $this->putJson($url, ['read' => [$key]])->assertOk();
+        $this->putJson($url, ['slot' => 'off'])->assertOk();
+        $this->assertArrayNotHasKey($key, $this->notices());
+        $this->putJson($url, ['slot' => 'night'])->assertOk();
+        $this->assertArrayNotHasKey($key, $this->notices());
+        $this->travel(3)->hours();
+        $this->assertTrue($this->notices()[$key]['read']);
+        $this->putJson($url, ['slot' => 'morning'])->assertOk();
+        $this->travel(1)->day();
+        $this->assertNotContains('plan', array_column($this->notices(), 'kind'));
+        $this->travel(1)->day();
+        $this->assertFalse($this->notices()['plan:2027-01-06']['read']);
+    }
+
+    public function test_first_exercise_unlocks_aurora_once_and_reordering_is_not_an_addition(): void
+    {
+        $this->createCharacter();
+        $equip = ['action' => 'equip', 'code' => 'aurora'];
+        $this->postJson('/juego/aventura', $equip)->assertUnprocessable();
+        $week = $this->getJson('/juego/rutina')->assertOk()->json('week');
+        $week[0] = array_reverse($week[0]);
+        $this->putJson('/juego/rutina', compact('week'))->assertOk()
+            ->assertJsonPath('first_addition', false)->assertJsonPath('added', []);
+        $today = '/juego/entrenamiento/hoy';
+        $this->putJson($today, ['exercises' => ['invalid']])->assertUnprocessable();
+        $this->assertArrayNotHasKey('aurora', $this->notices());
+        $codes = ['walking', 'bench_press'];
+        $this->putJson($today, ['exercises' => $codes])->assertOk()
+            ->assertJsonPath('first_addition', true)->assertJsonPath('added', $codes);
+        $this->putJson($today, ['exercises' => array_reverse($codes)])->assertOk()
+            ->assertJsonPath('first_addition', false)->assertJsonPath('added', []);
+        $this->putJson($today, ['exercises' => []])->assertOk()->assertJsonPath('added', []);
+        $week[0][] = 'walking';
+        $this->putJson('/juego/rutina', compact('week'))->assertOk()
+            ->assertJsonPath('first_addition', false)->assertJsonPath('added', ['walking']);
+        $this->assertArrayHasKey('aurora', $this->notices());
+        $this->postJson('/juego/aventura', $equip)->assertOk()->assertJsonPath('coins', 0)
+            ->assertJsonFragment(['name' => 'Aurora', 'equipped' => true]);
+        $this->createCharacter();
+        $this->putJson('/juego/rutina', compact('week'))->assertOk()->assertJsonPath('first_addition', true);
+        $this->assertArrayHasKey('aurora', $this->notices());
+    }
+
     public function test_run_records_units_effort_and_corrections(): void
     {
         $this->getJson('/juego/panel')->assertUnauthorized();
@@ -73,7 +164,7 @@ class GameJournalTest extends TestCase
         $this->createCharacter();
         $code = $this->postJson('/juego/ejercicios', [
             'name' => 'Mi press', 'equipment' => 'Barra', 'muscle_group' => 'Pecho', 'category' => 'strength',
-        ])->assertCreated()->json('code');
+        ])->assertCreated()->assertJsonPath('first_addition', true)->json('code');
         $week = array_fill(0, 7, [$code]);
         $this->putJson('/juego/rutina', compact('week'))->assertOk();
         $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions.0.exercise.code', $code);
@@ -94,11 +185,15 @@ class GameJournalTest extends TestCase
         $set = $this->postJson($url, $input)->assertCreated()->assertJsonPath('xp_delta', 60)->json('set.id');
         $this->postJson($url, $input)->assertOk()->assertJsonPath('xp_delta', 0);
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('days.0.xp', 60)->assertJsonPath('adventure.coins', 6);
+        $this->assertStringContainsString('+60 XP', $this->notices()['mission:'.$id]['body']);
+        $this->assertArrayNotHasKey('plan:2027-01-04', $this->notices());
         $this->postJson('/juego/aventura', ['action' => 'buy', 'code' => 'nova'])->assertConflict();
         foreach (['buy', 'buy', 'equip'] as $action) {
             $this->postJson('/juego/aventura', ['action' => $action, 'code' => 'mint'])->assertOk()->assertJsonPath('coins', 0);
         }
         $this->putJson("$url/$set", ['minutes' => 15])->assertOk()->assertJsonPath('xp_delta', -60);
+        $this->assertArrayNotHasKey('mission:'.$id, $this->notices());
+        $this->assertArrayHasKey('plan:2027-01-04', $this->notices());
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.shortfall', 6)->assertJsonPath('adventure.items.6.equipped', false);
         $this->putJson("$url/$set", ['minutes' => 20])->assertOk()->assertJsonPath('xp_delta', 60);
         $this->putJson("$url/$set", ['minutes' => 20])->assertOk()->assertJsonPath('xp_delta', 0);
@@ -112,7 +207,9 @@ class GameJournalTest extends TestCase
         $this->activity('hip_mobility', ['minutes' => 10]);
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('previous.hip_mobility.minutes', 10);
         $input = ['action' => 'claim', 'code' => 'bonus:2027-01-04'];
+        $this->assertArrayHasKey('quest:bonus:2027-01-04', $this->notices());
         $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
+        $this->assertArrayNotHasKey('quest:bonus:2027-01-04', $this->notices());
         $this->postJson('/juego/aventura', $input)->assertOk()->assertJsonPath('coins', 6);
         $this->travel(2)->days();
         $this->postJson('/juego/aventura', $input)->assertConflict();

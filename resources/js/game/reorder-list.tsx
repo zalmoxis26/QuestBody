@@ -23,7 +23,7 @@ export default function ReorderList({ entries, disabled, change, render, classNa
         const keys = entries.map(entry => entry.key);
         keys.splice(target, 0, keys.splice(from, 1)[0]);
         setAnnouncement(entries[from].label + ' en posición ' + (target + 1) + ' de ' + entries.length);
-        playGameSound('select');
+        playGameSound('drop');
         change(keys);
     }
 

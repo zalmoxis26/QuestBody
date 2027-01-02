@@ -6,7 +6,7 @@ import { playGameSound } from './game-sound';
 
 const labels = { bonus: 'Especial del día', weekly: 'Semanal', monthly: 'Mensual', season: 'Temporada', boss: 'Jefe semanal' };
 const symbols = { bonus: Sparkles, weekly: Flame, monthly: Trophy, season: Gem, boss: Swords };
-const tints: Record<string, string> = { mint: '#6df0bb', nova: '#b998ff', ember: '#ff835f', sun: '#ffcf63' };
+const tints: Record<string, string> = { aurora: '#70edf9', mint: '#6df0bb', nova: '#b998ff', ember: '#ff835f', sun: '#ffcf63' };
 type Action = 'buy' | 'claim' | 'equip' | 'unequip';
 type Submit = (action: Action, code: string, name: string) => void;
 
@@ -71,10 +71,10 @@ function ItemCard({ item, submit, busy, coins }: { item: Cosmetic; submit: Submi
     const frame = item.slot === 'frame';
     const action = item.equipped ? 'unequip' : item.available ? 'equip' : 'buy';
     const locked = action === 'buy' && (!item.price || item.purchased);
-    return <article className="qh-card qh-item" data-rarity={item.rarity} data-equipped={item.equipped}>
+    return <article className="qh-card qh-item" data-code={item.code} data-rarity={item.rarity} data-equipped={item.equipped}>
         <div className="qh-between"><small>{frame ? 'Marco' : 'Título'}</small>{item.equipped ? <BadgeCheck size={17}/> : locked && <LockKeyhole size={14}/>}</div>
         {frame ? <div className="qh-frame" style={{ color: tints[item.code] }}><Gem size={24}/></div> : <Crown className="qh-crown" size={34}/>}
-        <strong>{item.name}</strong><small>{item.rarity} · {item.price ? item.price + ' monedas' : 'Nv. ' + item.level}</small>
+        <strong>{item.name}</strong><small>{item.rarity} · {item.price ? item.price + ' monedas' : item.level ? 'Nv. ' + item.level : 'Regalo'}</small>
         <button className="qh-btn" disabled={busy || locked || (action === 'buy' && coins < item.price)} type="button"
             onClick={() => submit(action, item.code, item.name)}>
             {action === 'unequip' ? 'Retirar' : action === 'equip' ? 'Equipar' : locked ?
@@ -103,12 +103,13 @@ export default function AdventurePanel({ shop = false }: { shop?: boolean }) {
         try {
             const next = await gameRequest<Adventure>('/juego/aventura', 'POST', { action, code });
             updateAdventure(next);
+            if (action === 'claim' || action === 'buy') void refresh();
             if (quest && (quest.type === 'boss' || quest.type === 'season')) {
                 playGameSound('chest');
                 setPrize({ name, reward: quest.reward });
                 modal.current?.showModal();
             } else {
-                playGameSound(action === 'claim' ? 'medal' : action === 'buy' ? 'xp' : 'save');
+                playGameSound(action === 'claim' ? 'coins' : action === 'buy' ? 'purchase' : action === 'equip' ? 'equip' : 'remove');
                 setMessage(name + ' · ' + (action === 'claim' ? '+' + quest?.reward + ' monedas' :
                     action === 'buy' ? 'Compra guardada. Ya puedes equiparlo.' : action === 'equip' ? 'Equipado' : 'Retirado'));
             }
@@ -117,6 +118,7 @@ export default function AdventurePanel({ shop = false }: { shop?: boolean }) {
             await refresh();
         } finally { setBusy(false); }
     }
+    const gifts = state.items.filter(item => !item.level && !item.price);
     const quests = [...state.quests].sort((a, b) => Number(b.type === 'boss') - Number(a.type === 'boss'));
     return <div className="qh-stack">
         <div className="qh-stats qh-wallet">
@@ -129,9 +131,12 @@ export default function AdventurePanel({ shop = false }: { shop?: boolean }) {
         {error && <p role="alert" className="qb-alert">{error}</p>}
         {shop ? <>
             <small>Recibes una moneda por cada 10 XP acumulados y más al reclamar retos. Los marcos y títulos cambian la apariencia de tu personaje.</small>
+            {gifts.length > 0 && <section className="qn-gifts"><h3><Gift size={18}/> Tus regalos</h3>
+                <div className="qh-items">{gifts.map(item => <ItemCard key={item.code} item={item} submit={submit} busy={busy} coins={state.coins}/>)}</div>
+            </section>}
             {['Marcos', 'Títulos de la tienda', 'Títulos por rango'].map((label, index) => <section key={label}>
                 <h3>{label}</h3>
-                <div className="qh-items">{state.items.filter(item => index === 0 ? item.slot === 'frame' : item.slot === 'title' && !!item.price === (index === 1))
+                <div className="qh-items">{state.items.filter(item => !gifts.includes(item) && (index === 0 ? item.slot === 'frame' : item.slot === 'title' && !!item.price === (index === 1)))
                     .map(item => <ItemCard key={item.code} item={item} submit={submit} busy={busy} coins={state.coins}/>)}</div>
             </section>)}
         </> : <>

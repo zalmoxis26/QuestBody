@@ -109,6 +109,11 @@ class TrainingProgress
         ['agility_60', 'Relámpago', 'Acumula 60 minutos de agilidad.', 'Movimiento', 'agility_minutes', 60],
     ];
 
+    public static function badgeNames(): array
+    {
+        return array_column(self::TRACKS, 1, 0);
+    }
+
     public static function awardAvatar(Player $player): void
     {
         DB::table('player_badges')->insertOrIgnore([

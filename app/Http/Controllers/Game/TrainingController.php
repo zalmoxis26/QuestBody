@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Game;
 
+use App\Domain\Game\Adventure;
 use App\Domain\Game\DailyPlan;
 use App\Domain\Game\LocalDay;
 use App\Domain\Game\LogEntry;
@@ -66,7 +67,6 @@ class TrainingController extends Controller
 
     public function createExercise(Request $request): JsonResponse
     {
-        $player = $this->player($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'equipment' => ['required', 'string', 'max:80'],
@@ -74,14 +74,17 @@ class TrainingController extends Controller
             'muscle_group' => ['required', 'string', 'max:70'],
             'instructions' => ['nullable', 'string', 'max:800'],
         ]);
-        $code = 'mine-'.Str::uuid();
-        $exercise = new Exercise;
-        $exercise->forceFill([
-            ...$data, 'owner_id' => $player->id, 'code' => $code, 'image_key' => '', 'image_alt' => '',
-            'instructions' => $data['instructions'] ?? 'Ejercicio personalizado.',
-        ])->save();
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            $code = 'mine-'.Str::uuid();
+            $exercise = new Exercise;
+            $exercise->forceFill([
+                ...$data, 'owner_id' => $player->id, 'code' => $code, 'image_key' => '', 'image_alt' => '',
+                'instructions' => $data['instructions'] ?? 'Ejercicio personalizado.',
+            ])->save();
 
-        return response()->json(['code' => $code], 201);
+            return response()->json(['code' => $code, 'first_addition' => Adventure::firstAddition($player)], 201);
+        });
     }
 
     private function visibleCodes(Player $player, array $codes)
@@ -106,9 +109,14 @@ class TrainingController extends Controller
                 throw ValidationException::withMessages(['week' => 'No repitas un ejercicio en el mismo día.']);
             }
         }
-        DB::transaction(function () use ($request, $data): void {
+        return DB::transaction(function () use ($request, $data) {
             $player = $this->player($request, true);
             $this->visibleCodes($player, array_merge(...$data['week']));
+            $previous = $player->weekly_routine ?? DailyPlan::DEFAULT_WEEK;
+            $added = [];
+            foreach ($data['week'] as $index => $codes) {
+                array_push($added, ...array_diff($codes, $previous[$index]));
+            }
             $day = LocalDay::at($player->timezone);
             if (! DB::table('routine_revisions')->where('player_id', $player->id)->exists()) {
                 DB::table('routine_revisions')->insert([
@@ -124,9 +132,12 @@ class TrainingController extends Controller
             if ($player->missions()->whereDate('local_date', $day->date)->exists()) {
                 DailyPlan::sync($player, $day);
             }
-        });
 
-        return response()->json(['week' => $data['week']]);
+            return response()->json([
+                'week' => $data['week'], 'added' => $added,
+                'first_addition' => (bool) $added && Adventure::firstAddition($player),
+            ]);
+        });
     }
 
     public function saveToday(Request $request): JsonResponse
@@ -142,14 +153,20 @@ class TrainingController extends Controller
             $date = CarbonImmutable::now($player->timezone)->toDateString();
             $codes = array_values($data['exercises']);
             $ids = $this->visibleCodes($player, $codes);
-            DB::table('player_daily_exercises')->where('player_id', $player->id)->where('local_date', $date)->delete();
+            $existing = DB::table('player_daily_exercises')->where('player_id', $player->id)->where('local_date', $date);
+            $old = (clone $existing)->pluck('exercise_id')->all();
+            $added = array_values(array_filter($codes, fn ($code) => ! in_array($ids[$code], $old, true)));
+            $existing->delete();
             foreach ($codes as $code) {
                 DB::table('player_daily_exercises')->insert([
                     'player_id' => $player->id, 'local_date' => $date, 'exercise_id' => $ids[$code],
                 ]);
             }
 
-            return response()->json(['today' => $codes, 'local_date' => $date]);
+            return response()->json([
+                'today' => $codes, 'local_date' => $date, 'added' => $added,
+                'first_addition' => (bool) $added && Adventure::firstAddition($player),
+            ]);
         });
     }
 

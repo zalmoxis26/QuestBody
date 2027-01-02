@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Game;
 
 use App\Domain\Game\Adventure;
+use App\Domain\Game\GameInbox;
 use App\Domain\Game\LogEntry;
 use App\Domain\Game\TrainingJournal;
 use App\Domain\Game\WorkoutControl;
@@ -35,10 +36,56 @@ final class JournalController extends Controller
             ->selectRaw('id, local_date, weight_kg, arm, waist, chest, thigh, calf, CASE WHEN photo IS NULL THEN 0 ELSE 1 END as has_photo')
             ->get();
 
+        $adventure = Adventure::state($player, $report, $now);
+
         return response()->json($report + [
             'body' => $body,
-            'adventure' => Adventure::state($player, $report, $now),
+            'adventure' => $adventure,
+            'inbox' => GameInbox::snapshot($player, $adventure, $now),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function welcome(Request $request): JsonResponse
+    {
+        abort_if($request->all() !== [], 422);
+
+        return DB::transaction(function () use ($request) {
+            $player = $this->player($request, true);
+            $granted = Adventure::welcome($player, CarbonImmutable::now('UTC'));
+
+            return response()->json(['granted' => $granted, 'coins' => $granted ? Adventure::WELCOME_COINS : 0]);
+        });
+    }
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'slot' => ['required_without:read', 'prohibits:read', 'in:open,morning,afternoon,night,off'],
+            'read' => ['required_without:slot', 'array', 'list', 'min:1', 'max:48'],
+            'read.*' => ['string', 'distinct', 'max:90'],
+        ]);
+        abort_if(array_diff(array_keys($request->all()), ['slot', 'read']) !== [], 422);
+
+        return DB::transaction(function () use ($request, $data) {
+            $player = $this->player($request, true);
+            if (isset($data['slot'])) {
+                $player->forceFill(['reminder_slot' => $data['slot']])->save();
+            } else {
+                // An older tab can only acknowledge the keys that were actually shown.
+                $now = CarbonImmutable::now('UTC');
+                $adventure = Adventure::state($player, TrainingJournal::report($player, $now), $now);
+                $items = GameInbox::snapshot($player, $adventure, $now)['items'];
+                $visible = array_column($items, 'id');
+                $read = array_intersect($data['read'], $visible);
+                $known = array_unique([...$read, ...($player->notice_reads ?? [])]);
+                // Keep permanent unlocks and bound the rolling history of time-limited notices.
+                $permanent = array_filter($known, fn ($key) => ! preg_match('/^(plan|quest|mission):/', $key));
+                $recent = array_slice(array_diff($known, $permanent), 0, 100);
+                $player->forceFill(['notice_reads' => array_values([...$permanent, ...$recent])])->save();
+            }
+
+            return response()->json(['saved' => true]);
+        });
     }
 
     public function start(Request $request): JsonResponse

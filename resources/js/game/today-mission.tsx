@@ -139,7 +139,7 @@ function MissionCard({ mission, open, busy, unit, toggle, save, refresh, remove,
                         }}/>
                         {timed ? <div className="qb-quest-fields qb-minute-fields">
                             <label>Minutos realizados<input inputMode="numeric" type="number" step="1" min="1" max="240" placeholder={String(target - done)} value={minutes} disabled={busy || !!pending} onChange={(event) => setMinutes(event.target.value)}/></label>
-                            <div>{[5, 10, 20].map(n => <button type="button" key={n} disabled={busy || !!pending} aria-pressed={minutes === String(n)} onClick={() => { playGameSound('select'); setMinutes(String(n)); }}>{n}</button>)}</div>
+                            <div>{[5, 10, 20].map(n => <button type="button" key={n} disabled={busy || !!pending} aria-pressed={minutes === String(n)} onClick={() => { playGameSound('tick'); setMinutes(String(n)); }}>{n}</button>)}</div>
                         </div> : <div className="qb-quest-fields">
                             <label>Peso ({unit})<input type="number" inputMode="decimal" min="0" max="99999999.99" step="0.01" placeholder="0" value={weight} disabled={busy || !!pending} onChange={(e) => setWeight(e.target.value)}/></label>
                             <label>Repeticiones<input type="number" inputMode="numeric" min="1" max="10000" step="1" placeholder="10" value={reps} disabled={busy || !!pending} onChange={(e) => setReps(e.target.value)}/></label>
@@ -290,7 +290,7 @@ export default function TodayMission({ unit, onProgress, onCodes, onPlan, onAppe
                 disabled={busy} change={keys => void reorder(keys)} render={key => {
                     const mission = missions.find(item => String(item.id) === key)!;
                     return <MissionCard mission={mission} open={expanded === mission.id} busy={busy} unit={unit} toggle={() => {
-                        playGameSound('select');
+                        playGameSound(expanded === mission.id ? 'close' : 'open');
                         if (expanded !== mission.id) selectExercise(mission.exercise.code, 'mission');
                         setExpanded(id => id === mission.id ? null : mission.id);
                     }} save={save} refresh={load} remove={remove} edited={result => onProgress(result.progress, result.xp_delta, [], 'edit')}/>;

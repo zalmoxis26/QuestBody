@@ -13,6 +13,7 @@ import type { AvatarAppearance, EquipmentResponse, InventoryItem, MissionHistory
 const pages = ['Medallas', 'Rendimiento', 'Cuerpo', 'Retos'] as const;
 export type Page = typeof pages[number];
 type Props = {
+    shop: boolean; setShop: (open: boolean) => void;
     page: Page; setPage: (page: Page) => void;
     view: 'today' | 'inventory' | 'progress';
     revision: number;
@@ -26,9 +27,8 @@ function localDate(date: string) {
     return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 }
 
-export default function PlayerCollection({ view, page, setPage, revision, onAppearance, onProgress }: Props) {
+export default function PlayerCollection({ view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
     const { report, refresh: refreshPanel } = useJournal();
-    const [shop, setShop] = useState(false);
     const [data, setData] = useState<ProgressResponse | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -76,7 +76,7 @@ export default function PlayerCollection({ view, page, setPage, revision, onAppe
                 ...previous, avatar: result.avatar,
                 items: previous.items.map((entry) => ({ ...entry, equipped: entry.code === result.avatar.wrist_item_code && entry.owned })),
             } : previous);
-            playGameSound(item.equipped ? 'remove' : 'save');
+            playGameSound(item.equipped ? 'remove' : 'equip');
             setNotice(item.equipped ? 'Accesorio retirado.' : 'Accesorio equipado.');
         } catch (err) {
             setError(err instanceof GameError && err.status === 403
@@ -118,12 +118,12 @@ export default function PlayerCollection({ view, page, setPage, revision, onAppe
             {busy && !data && <p role="status" className="qb-muted">Cargando…</p>}
             {view === 'inventory' && <div className="qb-training-tabs qh-nav">
                 {['Equipo', 'Tienda y títulos'].map((label, i) => <button type="button" key={label} aria-pressed={shop === !!i} onClick={() => {
-                    playGameSound('select'); setNotice(''); setShop(!!i);
+                    playGameSound('navigate'); setNotice(''); setShop(!!i);
                 }}>{label}</button>)}
             </div>}
             {view === 'progress' && <div className="qb-training-tabs qh-nav qh-pages">
                 {pages.map(label => <button type="button" key={label} aria-pressed={page === label} onClick={() => {
-                    playGameSound('select'); setPage(label);
+                    playGameSound('navigate'); setPage(label);
                 }}>{label}</button>)}
             </div>}
             {view === 'progress' && page === 'Rendimiento' && <Performance/>}

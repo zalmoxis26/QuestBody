@@ -1,11 +1,23 @@
-import { Award, Check, ChevronsUp, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Award, Bell, Check, ChevronsUp, Dumbbell, Gem, Gift, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { playGameSound, setSoundEnabled, soundEnabled } from './game-sound';
 import type { PlayerProgress } from './types';
 
+const effects = { welcome: Gift, aurora: Gem, exercise: Dumbbell, bell: Bell, mission: Trophy };
+export type Celebrate = (effect: Exclude<keyof typeof effects, 'mission'>, label: string, detail: string) => void;
 export type XpNotice = {
+    effect?: keyof typeof effects; detail?: string;
     id: number; delta: number; levelUp: boolean; label: string; unlocks: string[]; from: number;
 };
+
+function Confetti() {
+    return <span className="qn-confetti" aria-hidden="true">
+        {Array.from({ length: 30 }, (_, i) => <i key={i} style={{
+            left: ((i * 37) % 100) + '%', animationDelay: (i % 6) * 75 + 'ms',
+            '--drift': (i % 2 ? -1 : 1) * (24 + i * 2) + 'px', '--spin': ((i % 3) + 1) * 210 + 'deg',
+        } as CSSProperties}/>)}
+    </span>;
+}
 
 function Sparks({ large }: { large: boolean }) {
     return <span className="qb-sparks" aria-hidden="true">
@@ -20,9 +32,11 @@ export default function ProgressHud({ progress, notice }: { progress: PlayerProg
     const shown = notice && notice.id !== dismissed ? notice : null;
     useEffect(() => {
         if (!notice) return;
-        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.levelUp || notice.unlocks.length ? 3400 : 1800);
+        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.detail ? 4200 : notice.levelUp || notice.unlocks.length || notice.effect ? 3400 : 1800);
         return () => window.clearTimeout(timeout);
     }, [notice]);
+    const large = shown && (shown.levelUp || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
+    const Icon = shown?.levelUp ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
     const maxed = progress?.level === 50;
     const percent = progress ? progress.level_xp / progress.next_level_cost * 100 : 0;
     return <div className={'qb-xp-hud' + (shown?.levelUp ? ' qb-xp-levelup' : '')}>
@@ -36,11 +50,13 @@ export default function ProgressHud({ progress, notice }: { progress: PlayerProg
             <i style={{ width: percent + '%', '--from': (notice?.from ?? 0) + '%' } as CSSProperties}/>
         </div>
         <div className="qb-xp-bottom"><span>{maxed ? 'Nivel máximo alcanzado' : progress ? (progress.next_level_cost - progress.level_xp) + ' XP para el nivel ' + (progress.level + 1) : ' '}</span><span>Fuerza {progress?.strength ?? '—'}</span></div>
-        {shown && <div key={shown.id} className={'qb-xp-toast' + (shown.delta < 0 ? ' qb-xp-loss' : '')} role="status">
-            {shown.delta > 0 && <Sparks large={shown.levelUp}/>}
-            {shown.levelUp ? <ChevronsUp size={28}/> : shown.unlocks.length ? <Award size={23}/> : shown.delta ? <Zap size={20}/> : <Check size={20}/>}
+        {large && <Confetti key={'party-' + shown.id}/>}
+        {shown && <div key={shown.id} data-effect={shown.effect} className={'qb-xp-toast' + (shown.delta < 0 ? ' qb-xp-loss' : '')} role="status">
+            {(shown.delta > 0 || (shown.effect && shown.effect !== 'bell')) && <Sparks large={!!large}/>}
+            <Icon size={large ? 27 : 21}/>
             <div>
                 <strong>{shown.levelUp ? '¡Nivel ' + progress?.level + ' alcanzado!' : shown.label}</strong>
+                {shown.detail && <small>{shown.detail}</small>}
                 {!!shown.unlocks.length && <small>Medalla · {shown.unlocks[0]}{shown.unlocks.length > 1 ? ' y ' + (shown.unlocks.length - 1) + ' más' : ''}</small>}
                 {shown.levelUp && <small>{progress?.rank} · {shown.label}</small>}
             </div>

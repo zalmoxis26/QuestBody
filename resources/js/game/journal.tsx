@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, Dumbbell, Play, Timer, Trophy } from 'lucide-react';
+import type { Inbox } from './notification-bell';
 import type { MilestoneBadge, Unit } from './types';
 import { gameRequest } from './http';
 import { playGameSound } from './game-sound';
@@ -28,9 +29,11 @@ export type Cosmetic = {
 };
 export type Adventure = {
     quests: Quest[]; items: Cosmetic[]; coins: number; shortfall: number; streak: number;
+    welcomed: boolean; level: number; rank: string;
     chests: number; secrets: MilestoneBadge[];
 };
 export type Report = {
+    inbox: Inbox;
     local_date: string; server_time: string; expires_at: string; runs: Run[]; days: Day[];
     previous: Record<string, Previous>; records: (Previous & { code: string; rm: number | null })[];
     milestones: (Previous & { code: string; first: boolean })[]; body: Measurement[]; adventure: Adventure;
@@ -86,7 +89,8 @@ export function useJournalState(enabled: boolean, revision: number) {
     }, [enabled, revision, refresh]);
     useEffect(() => {
         if (!enabled || !report?.expires_at) return;
-        const remaining = Date.parse(report.expires_at) - Date.parse(report.server_time) + synced - Date.now();
+        const due = Math.min(Date.parse(report.expires_at), report.inbox.next_at ? Date.parse(report.inbox.next_at) : Infinity);
+        const remaining = due - Date.parse(report.server_time) + synced - Date.now();
         const task = window.setTimeout(refresh, Math.max(0, remaining) + 1500);
         return () => window.clearTimeout(task);
     }, [report, enabled, refresh, synced]);
@@ -106,6 +110,9 @@ export function useJournalState(enabled: boolean, revision: number) {
     function selectExercise(code: string, source: 'mission' | 'extra') {
         if (active && (active.focus_code !== code || active.focus_source !== source)) void control({ action: 'focus', code, source });
     }
+    function goToMission(code: string) {
+        setLocate({ code, source: 'mission', token: ++locateToken.current });
+    }
     function locateExercise() {
         if (active?.focus_code && active.focus_source) setLocate({ code: active.focus_code, source: active.focus_source, token: ++locateToken.current });
     }
@@ -115,7 +122,7 @@ export function useJournalState(enabled: boolean, revision: number) {
     const updateAdventure = (adventure: Adventure) => {
         setReport(current => current && { ...current, adventure });
     };
-    return { report, active, refresh, updateAdventure, error, synced, until, control, controlBusy, controlError, selectExercise, locate, locateExercise };
+    return { report, active, refresh, updateAdventure, error, synced, until, control, controlBusy, controlError, selectExercise, locate, locateExercise, goToMission };
 }
 export const Journal = createContext<ReturnType<typeof useJournalState> | null>(null);
 export function useJournal() {
@@ -183,7 +190,7 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
                 const completed = result?.runs.find(run => run.id === active.id);
                 if (completed) setSummary(completed);
             }
-            playGameSound(active ? 'mission' : 'add');
+            playGameSound(active ? 'finish' : 'start');
         } catch {
             setError('No se confirmó el cambio. Actualiza para comprobar la sesión.');
             await refresh();
@@ -194,7 +201,10 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
     const resting = remaining > 0;
     const restTotal = active ? active.rest_seconds + (until ? Math.max(0, Math.floor((Math.min(now, until) - synced) / 1000)) : 0) : 0;
     const openCurrent = () => { playGameSound('select'); onLocate(); locateExercise(); };
-    function act(input: Control) { playGameSound('select'); void control(input); }
+    function act(input: Control) {
+        playGameSound(input.action === 'rest' ? 'pause' : input.action === 'stop' ? 'resume' : input.action === 'extend' ? 'extend' : 'tick');
+        void control(input);
+    }
     return <>
         {visible && <section className="qh-bar" aria-label="Sesión de entrenamiento">
             <div className="qh-row">

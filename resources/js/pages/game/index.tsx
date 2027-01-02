@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Backpack, CalendarDays, Check, ChevronDown, Dumbbell, HeartPulse, LogOut, Shield, Trophy, UserRound, Zap } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import AvatarEditor, { AvatarPortrait } from '@/game/avatar-editor';
 import AvatarViewer from '@/game/avatar-viewer';
@@ -8,13 +8,15 @@ import TodayMission from '@/game/today-mission';
 import PlayerCollection, { type Page } from '@/game/player-collection';
 import { Journal, useJournalState, WorkoutBar } from '@/game/journal';
 import Training from '@/game/training';
-import ProgressHud, { type XpNotice } from '@/game/progress-hud';
-import { playGameSound } from '@/game/game-sound';
+import NotificationBell, { type Notice } from '@/game/notification-bell';
+import ProgressHud, { type Celebrate, type XpNotice } from '@/game/progress-hud';
+import { playGameSound, prepareGameSound } from '@/game/game-sound';
 import { GameError, gameRequest } from '@/game/http';
 import type { AvatarAppearance, AvatarCatalog, GameStep, Goal, PlayerProfile, PlayerProgress, ProgressHandler, SavedProfile } from '@/game/types';
 import { logout } from '@/routes';
 import '../../../css/game-board.css';
 import '../../../css/training-hub.css';
+import '../../../css/notifications.css';
 
 const goals = [
     { key: 'fuerza', label: 'Fuerza', detail: 'Entrenamiento con pesas', icon: Dumbbell },
@@ -30,6 +32,7 @@ function browserTimezone() {
 type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
+    const [shop, setShop] = useState(false);
     const [page, setPage] = useState<Page>('Medallas');
     const [activeTab, setActiveTab] = useState<'today' | 'training' | 'inventory' | 'progress'>('today');
     const [celebration, setCelebration] = useState(0);
@@ -43,6 +46,19 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const [showCharacter, setShowCharacter] = useState(false);
     const [dailyCodes, setDailyCodes] = useState<string[]>([]);
     const refreshMissions = useCallback(() => setMissionRevision((value) => value + 1), []);
+    const celebrate = useCallback<Celebrate>((effect, label, detail) => {
+        setXpNotice({ id: ++noticeCounter.current, delta: 0, label, levelUp: false, unlocks: [], from: 0, effect, detail });
+        playGameSound(effect);
+        if (effect !== 'bell') setCelebration(Date.now());
+    }, []);
+    useEffect(() => {
+        document.addEventListener('pointerdown', prepareGameSound);
+        document.addEventListener('keydown', prepareGameSound);
+        return () => {
+            document.removeEventListener('pointerdown', prepareGameSound);
+            document.removeEventListener('keydown', prepareGameSound);
+        };
+    }, []);
     const updateProgress = useCallback<ProgressHandler>((next, delta = 0, unlocks = [], action) => {
         const previous = previousProgress.current;
         previousProgress.current = next;
@@ -50,9 +66,9 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         if (!action && !delta) return;
         const levelUp = delta > 0 && previous !== null && next.level > previous.level;
         const label = action === 'edit' || action === 'remove' || delta < 0 ? 'Registro corregido'
-            : action === 'mission' ? '¡Misión completada!' : action === 'set' ? 'Avance guardado' : 'Actividad registrada';
+            : action === 'mission' ? '¡Misión completada!' : action === 'set' ? '¡Buen avance!' : '¡Actividad registrada!';
         const from = previous ? previous.level_xp / previous.next_level_cost * 100 : 0;
-        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, unlocks, from });
+        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, unlocks, from, effect: action === 'mission' ? 'mission' : undefined });
         playGameSound(levelUp ? 'level' : action === 'remove' || delta < 0 ? 'remove'
             : unlocks.length ? 'medal' : action === 'mission' ? 'mission' : action === 'set' ? 'set' : 'xp');
         if (levelUp || action === 'mission') setCelebration(Date.now());
@@ -63,7 +79,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         if (action === 'edit' || action === 'remove') refreshMissions();
     }, [updateProgress, refreshMissions]);
     function switchTab(tab: typeof activeTab) {
-        playGameSound('select');
+        playGameSound('navigate');
         setXpNotice(null);
         setActiveTab(tab);
         setShowCharacter(false);
@@ -105,6 +121,19 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
 
     const playing = !editing && !showAvatar;
     const journal = useJournalState(playing, collectionVersion + missionRevision);
+    function visitNotice(item: Notice) {
+        if (item.target === 'today') {
+            switchTab('today');
+            if (item.exercise) journal.goToMission(item.exercise);
+        } else if (item.target === 'gifts') {
+            setShop(true);
+            switchTab('inventory');
+            playGameSound(item.kind === 'welcome' ? 'welcome' : 'aurora');
+        } else {
+            setPage(item.target === 'quests' ? 'Retos' : item.target === 'medals' ? 'Medallas' : 'Rendimiento');
+            switchTab('progress');
+        }
+    }
     const equipped = journal.report?.adventure.items.filter(item => item.equipped);
     const questCount = journal.report?.adventure.quests.filter(q => !q.claimed && q.current >= q.target).length ?? 0;
     const frame = equipped?.find(item => item.slot === 'frame')?.code;
@@ -115,10 +144,12 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
             <Head title={editing ? 'Tu perfil' : showAvatar ? 'Tu avatar' : 'Tu partida'} />
             <header className="qb-header">
                 <Link href="/" className="qb-brand"><span className="qb-logo"><Dumbbell size={22}/></span><span>Quest<span className="qb-accent">Body</span></span></Link>
+                {playing && <NotificationBell report={journal.report} refresh={journal.refresh} navigate={visitNotice}
+                    celebrate={celebrate} alias={form.alias} timezone={form.timezone}/>}
                 {playing && (
                     <button type="button" className="qb-profile-trigger" aria-label={showCharacter ? 'Ocultar mi avatar' : 'Mi avatar'}
                         aria-expanded={showCharacter} aria-controls="qb-character-sheet"
-                        onClick={() => { playGameSound('select'); setShowCharacter(!showCharacter); }}>
+                        onClick={() => { playGameSound(showCharacter ? 'close' : 'open'); setShowCharacter(!showCharacter); }}>
                         {appearance && <span className="qb-headshot" aria-hidden="true"><AvatarPortrait catalog={avatarCatalog} selection={appearance}/></span>}
                         <span>{showCharacter ? 'Ocultar' : 'Mi avatar'}</span><ChevronDown size={17}/>
                     </button>
@@ -196,12 +227,12 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             {journal.error && <div role="alert" className="qb-alert">No pudimos sincronizar el panel. <button type="button" onClick={() => void journal.refresh()}>Actualizar</button></div>}
                             <WorkoutBar visible={activeTab === 'today' || activeTab === 'training'} onLocate={() => switchTab('today')}/>
                             <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onCodes={setDailyCodes} onPlan={() => switchTab('training')} /></div>
-                            <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training goal={profile?.goal ?? 'fuerza'} mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
+                            <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training celebrate={celebrate} goal={profile?.goal ?? 'fuerza'} mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
                             {activeTab === 'today' && journal.report && <button className="qh-shortcut" type="button" onClick={() => { setPage('Retos'); switchTab('progress'); }}>
                                 <Trophy size={18}/><span>{questCount ? 'Recompensas disponibles · ' + questCount : 'Retos y jefe semanal'}</span>
                                 <strong>{journal.report.adventure.coins} monedas</strong><ArrowRight size={16}/>
                             </button>}
-                            <PlayerCollection page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
+                            <PlayerCollection shop={shop} setShop={setShop} page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                         </div></Journal.Provider>
                     </>}
                 </section>

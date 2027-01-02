@@ -8,6 +8,26 @@ use Illuminate\Support\Facades\DB;
 
 final class Adventure
 {
+    public const WELCOME_COINS = 20;
+
+    // Both grants run in a transaction with the player's row locked.
+    public static function welcome(Player $player, CarbonImmutable $now): bool
+    {
+        return (bool) DB::table('game_claims')->insertOrIgnore([
+            'player_id' => $player->id, 'code' => 'welcome', 'coins' => self::WELCOME_COINS, 'claimed_at' => $now,
+        ]);
+    }
+
+    public static function firstAddition(Player $player): bool
+    {
+        if ($player->first_addition_at !== null) {
+            return false;
+        }
+        $player->forceFill(['first_addition_at' => CarbonImmutable::now('UTC')])->save();
+
+        return true;
+    }
+
     private const QUESTS = [
         'bonus' => ['Especial diario', 'Acumula 5 minutos de movilidad.', 5, 5],
         'weekly' => ['Semana activa', 'Entrena en dos días distintos.', 2, 15],
@@ -85,7 +105,7 @@ final class Adventure
         }
         $stats = TrainingProgress::stats($player);
         $claims = DB::table('game_claims')->where('player_id', $player->id)->orderBy('id')->pluck('coins', 'code');
-        $funds = intdiv($stats['total_xp'], 10);
+        $funds = intdiv($stats['total_xp'], 10) + (int) $claims->get('welcome', 0);
         $chests = 0;
         // Corrections can invalidate a period. Recompute eligibility without issuing another claim.
         foreach ($claims as $code => $coins) {
@@ -121,7 +141,14 @@ final class Adventure
             }
         }
         $items = [];
-        foreach (self::SHOP as [$code, $name, $slot, $rarity, $price, $level]) {
+        $catalog = self::SHOP;
+        if ($claims->has('welcome')) {
+            $catalog[] = ['pioneer', 'Pionero', 'title', 'Épico', 0, 0];
+        }
+        if ($player->first_addition_at !== null) {
+            $catalog[] = ['aurora', 'Aurora', 'frame', 'Raro', 0, 0];
+        }
+        foreach ($catalog as [$code, $name, $slot, $rarity, $price, $level]) {
             $purchased = $claims->has('buy:'.$code);
             $available = $price ? ($owned['buy:'.$code] ?? false) : $stats['level'] >= $level;
             $equipped = $available && ($player->game_style[$slot] ?? null) === $code;
@@ -144,6 +171,7 @@ final class Adventure
         }
 
         return compact('quests', 'items', 'streak', 'chests', 'secrets') + [
+            'welcomed' => $claims->has('welcome'), 'level' => $stats['level'], 'rank' => $stats['rank'],
             'coins' => max(0, $funds), 'shortfall' => max(0, -$funds),
         ];
     }

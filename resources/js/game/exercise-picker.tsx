@@ -63,9 +63,9 @@ export default function ExercisePicker({ catalog, selected, onToggle, disabled =
         && (equipment === 'Todos' || equipmentGroup(exercise) === equipment)).length;
     return <div className="qb-picker">
         <label className="qb-picker-search"><Search size={18}/><input type="search" aria-label="Buscar ejercicio o equipo" value={query} placeholder="Buscar ejercicio o equipo" onChange={(e) => setQuery(e.target.value)}/></label>
-        <div className="qb-muscle-chips" aria-label="Grupo muscular">{groups.map((item) => <button key={item} type="button" aria-pressed={group === item} onClick={() => { playGameSound('select'); setGroup(item); }}>{item}<small>{muscleCount(item)}</small></button>)}</div>
+        <div className="qb-muscle-chips" aria-label="Grupo muscular">{groups.map((item) => <button key={item} type="button" aria-pressed={group === item} onClick={() => { playGameSound('filter'); setGroup(item); }}>{item}<small>{muscleCount(item)}</small></button>)}</div>
         <div className="qh-equipment-filter"><small>Tipo de equipo</small><div className="qh-pills" role="group" aria-label="Tipo de equipo">{equipmentGroups.map(item =>
-            <button type="button" key={item} aria-pressed={equipment === item} onClick={() => { playGameSound('select'); setEquipment(item); }}>
+            <button type="button" key={item} aria-pressed={equipment === item} onClick={() => { playGameSound('tick'); setEquipment(item); }}>
                 {item}<span>{item === 'Todos' ? inMuscle.length : inMuscle.filter(exercise => equipmentGroup(exercise) === item).length}</span>
             </button>)}</div></div>
         <div className="qb-picker-count"><span>{filtered.length === 1 ? '1 ejercicio' : filtered.length + ' ejercicios'}</span>{selected && <strong>{selected.length}/{max} seleccionados</strong>}</div>
@@ -73,7 +73,7 @@ export default function ExercisePicker({ catalog, selected, onToggle, disabled =
             const active = selected?.includes(exercise.code) ?? false;
             return <button className={'qb-exercise-option' + (active ? ' qb-selected-exercise' : '')} type="button" key={exercise.code}
                 aria-pressed={onToggle ? active : undefined} disabled={disabled || (!!onToggle && !active && (selected?.length ?? 0) >= max)}
-                onClick={() => { playGameSound(onToggle ? active ? 'remove' : 'add' : 'select'); if (onToggle) onToggle(exercise.code); else onInspect?.(exercise); }}>
+                onClick={() => { playGameSound(onToggle ? active ? 'remove' : 'add' : 'open'); if (onToggle) onToggle(exercise.code); else onInspect?.(exercise); }}>
                 <ExerciseIcon exercise={exercise}/><span className="qb-exercise-name"><strong>{exercise.name}</strong><small>{exerciseGroup(exercise)} · {exercise.equipment}</small><EquipmentBadge exercise={exercise}/></span>
                 {onToggle ? <span className="qb-picker-check">{active ? <Check size={19}/> : <Plus size={19}/>}</span> : <span className="qb-picker-check"><ChevronRight size={19}/></span>}
             </button>;

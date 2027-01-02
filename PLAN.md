@@ -428,10 +428,12 @@ Quedan pendientes las recomendaciones automáticas por equipo, la comparación h
 - [x] Evolución por fecha de peso y medidas, gráfica y fotos privadas cifradas.
 - [x] Retos especiales, semanales y mensuales, jefe semanal, cofre de temporada trimestral y racha según días programados.
 - [x] Monedas, tienda, marcos y títulos por rareza y rango. Las correcciones recalculan los premios sin duplicarlos.
+- [x] Campana con avisos por cuenta, filtro de pendientes, acceso a las secciones y recordatorio de misiones dentro del juego según la hora local.
+- [x] Bienvenida única de 20 monedas y título Pionero. Marco Aurora al guardar el primer ejercicio. Felicitaciones, efectos de sonido y animaciones con opción de silencio y movimiento reducido.
 
 ### Fase 4 — piloto móvil
 
-Revisar carga 3D en Android y iOS, guardado tras interrupciones, doble toque, separación de cuentas y modo sin 3D.
+Evaluar notificaciones push opcionales con la aplicación cerrada. Revisar carga 3D en Android y iOS, guardado tras interrupciones, doble toque, separación de cuentas y modo sin 3D.
 
 ### Después del piloto
 

@@ -2,6 +2,25 @@ type Pulse = [startHz: number, endHz: number, delay: number, length: number, vol
 
 // Original UI effects. Pitch envelopes give taps, metal and XP different textures.
 const sounds = {
+    bell: [[1050, 1040, 0, .41, .055], [2460, 2430, 0, .26, .021], [1550, 1530, .065, .36, .029]],
+    read: [[850, 440, 0, .08, .042], [1240, 760, .08, .09, .033]],
+    welcome: [[240, 88, 0, .35, .075, 'triangle'], [415, 1480, .04, .27, .056], [1220, 1210, .19, .58, .051], [2440, 2410, .22, .56, .019]],
+    aurora: [[180, 70, 0, .22, .075], [600, 1340, .04, .26, .048], [1650, 1760, .15, .44, .041], [2640, 2610, .26, .48, .023]],
+    exercise: [[210, 88, 0, .19, .082, 'triangle'], [465, 1080, .015, .14, .058], [1360, 1460, .11, .25, .047], [2820, 2800, .14, .18, .014]],
+    navigate: [[295, 610, 0, .09, .045, 'triangle'], [930, 815, .021, .075, .018]],
+    open: [[350, 760, 0, .108, .044], [1150, 1250, .028, .08, .022]],
+    close: [[690, 310, 0, .09, .04, 'triangle']],
+    filter: [[780, 990, 0, .065, .042], [1220, 830, .016, .045, .015]],
+    tick: [[1250, 800, 0, .044, .034, 'triangle']],
+    drop: [[335, 115, 0, .09, .069], [990, 570, .015, .05, .028, 'triangle']],
+    start: [[200, 95, 0, .17, .078], [460, 1140, .04, .22, .06, 'triangle']],
+    finish: [[170, 64, 0, .29, .09, 'triangle'], [655, 920, .055, .38, .053], [1880, 1860, .16, .51, .034]],
+    pause: [[720, 380, 0, .16, .05], [520, 285, .076, .16, .043]],
+    resume: [[355, 680, 0, .14, .054], [660, 1080, .07, .12, .034]],
+    extend: [[550, 845, 0, .091, .042], [1160, 1230, .063, .11, .031]],
+    coins: [[1440, 1390, 0, .23, .042], [2590, 2550, .01, .16, .021], [1870, 1810, .09, .32, .045]],
+    purchase: [[990, 850, 0, .17, .043], [2110, 1910, .018, .12, .03], [1300, 1380, .1, .27, .045]],
+    equip: [[230, 85, 0, .13, .083, 'triangle'], [1570, 1260, .025, .13, .027], [830, 1020, .07, .19, .044]],
     rest: [[920, 930, 0, .21, .067], [920, 930, .26, .21, .067], [1230, 1240, .52, .42, .076]],
     chest: [[140, 60, 0, .24, .09, 'triangle'], [640, 1550, .11, .35, .062], [1740, 1630, .28, .46, .034]],
     select: [[590, 810, 0, .046, .043]],
@@ -30,8 +49,9 @@ export function setSoundEnabled(value: boolean) {
     try { localStorage.setItem('qb-sound', value ? 'on' : 'off'); } catch { /* Optional preference. */ }
 }
 
-export function playGameSound(kind: keyof typeof sounds) {
-    if (!enabled || typeof window === 'undefined') return;
+// Browsers may require a gesture before playing a reward or timer cue.
+export function prepareGameSound() {
+    if (!enabled || typeof window === 'undefined' || context?.state === 'running') return;
     try {
         if (!context || context.state === 'closed') {
             context = new AudioContext();
@@ -39,6 +59,20 @@ export function playGameSound(kind: keyof typeof sounds) {
             output.connect(context.destination);
         }
         if (context.state === 'suspended') void context.resume().catch(() => {});
+    } catch { /* Web Audio may be unavailable. */ }
+}
+
+let lastTap = -Infinity;
+export function playGameSound(kind: keyof typeof sounds) {
+    if (!enabled || typeof window === 'undefined') return;
+    if (['tick', 'filter', 'navigate', 'select', 'add', 'remove', 'drop'].includes(kind)) {
+        const now = performance.now();
+        if (now - lastTap < 45) return;
+        lastTap = now;
+    }
+    prepareGameSound();
+    if (!context || !output || context.state !== 'running') return;
+    try {
         const audio = context;
         const pulses: Pulse[] = sounds[kind];
         for (const [from, to, delay, length, peak, waveform] of pulses) {
@@ -51,7 +85,7 @@ export function playGameSound(kind: keyof typeof sounds) {
             gain.gain.setValueAtTime(.0001, start);
             gain.gain.exponentialRampToValueAtTime(peak, start + .006);
             gain.gain.exponentialRampToValueAtTime(.0001, start + length);
-            oscillator.connect(gain).connect(output!);
+            oscillator.connect(gain).connect(output);
             oscillator.start(start);
             oscillator.stop(start + length + .012);
             oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };

@@ -44,9 +44,9 @@ export function RoutinePresets({ goal, disabled, catalog, apply }: {
         <summary><CalendarPlus size={18}/> Rutinas por objetivo <small>{schedule.length} días</small></summary>
         <div className="qh-form">
             <div className="qh-pills">{(Object.keys(goals) as Goal[]).map(key => <button type="button" key={key} aria-pressed={focus === key}
-                onClick={() => { playGameSound('select'); setFocus(key); }}>{goals[key]}</button>)}</div>
+                onClick={() => { playGameSound('filter'); setFocus(key); }}>{goals[key]}</button>)}</div>
             <div className="qh-pills">{schedules.map(item => <button key={item.length} type="button" aria-pressed={schedule === item}
-                onClick={() => { playGameSound('select'); setSchedule(item); }}>{item.length} días</button>)}</div>
+                onClick={() => { playGameSound('tick'); setSchedule(item); }}>{item.length} días</button>)}</div>
             {schedule.map(index => <div className="qh-row" key={index}><b>{days[index]}</b><small>{draft[index].map(code => names.get(code) ?? 'Sin catálogo').join(' · ')}</small></div>)}
             <small>{available ? 'Sustituye el borrador. Puedes cambiar los ejercicios antes de guardar la semana.' : 'Actualiza el catálogo para usar esta rutina.'}</small>
             <button type="button" className="qh-btn" disabled={disabled || !available} onClick={() => {
@@ -56,7 +56,7 @@ export function RoutinePresets({ goal, disabled, catalog, apply }: {
     </details>;
 }
 
-export function NewExercise({ created }: { created: (code: string) => Promise<void> }) {
+export function NewExercise({ created }: { created: (code: string, name: string, first: boolean) => Promise<void> }) {
     const root = useRef<HTMLDetailsElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -68,11 +68,10 @@ export function NewExercise({ created }: { created: (code: string) => Promise<vo
         setBusy(true); setError('');
         const input = Object.fromEntries(new FormData(form));
         try {
-            const result = await gameRequest<{ code: string }>('/juego/ejercicios', 'POST', input);
+            const result = await gameRequest<{ code: string; first_addition: boolean }>('/juego/ejercicios', 'POST', input);
             form.reset(); setCategory('strength');
-            playGameSound('save');
             try {
-                await created(result.code);
+                await created(result.code, String(input.name).trim(), result.first_addition);
                 if (root.current) root.current.open = false;
             } catch { setError('Se guardó el ejercicio. Actualiza la biblioteca para consultarlo.'); }
         } catch { setError('No pudimos confirmar el ejercicio. Revisa los campos y la biblioteca antes de reintentar.'); }

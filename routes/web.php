@@ -12,6 +12,8 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/juego/panel', [JournalController::class, 'index'])->name('game.panel');
+    Route::post('/juego/avisos/bienvenida', [JournalController::class, 'welcome'])->name('game.inbox.welcome');
+    Route::put('/juego/avisos', [JournalController::class, 'notifications'])->name('game.inbox.update');
     Route::post('/juego/entrenamientos', [JournalController::class, 'start'])->name('game.run.start');
     Route::put('/juego/entrenamientos/{run}/control', [JournalController::class, 'controls'])->whereNumber('run')->name('game.run.control');
     Route::post('/juego/entrenamientos/{run}/fin', [JournalController::class, 'finish'])->whereNumber('run')->name('game.run.finish');

@@ -85,6 +85,13 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 - **Retos** incluye un especial de movilidad, objetivos semanales y mensuales, un jefe de 6 misiones por semana y una temporada de 12 por trimestre. Reclama cada premio dentro de su periodo. La racha permite descansar los días libres de la rutina. **Medallas** reúne 21 medallas de colección y 3 secretas.
 - **Inventario → Tienda y títulos** permite equipar títulos de rango y comprar marcos o títulos con monedas. Cada 10 XP acumulados dan una moneda. Los retos aportan monedas adicionales. Si una corrección deja el saldo por debajo del gasto, se suspenden los artículos que ya no se pueden cubrir y se recuperan al reunir el saldo.
 
+### Campana y regalos
+
+- Al entrar por primera vez con un avatar, tu cuenta recibe 20 monedas y el título **Pionero**. También se aplica a cuentas existentes. Al guardar tu primer ejercicio nuevo en Hoy, la semana o la biblioteca, desbloqueas el marco **Aurora**. Equipa ambos en **Inventario → Tienda y títulos → Tus regalos**.
+- Abre la campana para consultar misiones, retos por cobrar, nivel, medallas recientes y regalos. Tocar un aviso lo marca como leído y abre su sección. La lectura y el horario se guardan por cuenta. El contador se actualiza al entrar, volver a la pestaña y guardar cambios.
+- En **Recordatorio** elige al entrar, 7 a. m., 5 p. m., 8 p. m. o desactivar. El horario se basa en la zona del perfil. Si hay misiones pendientes, el aviso llega dentro del juego a partir de esa hora. Con la aplicación cerrada se consulta al volver el mismo día. El envío de avisos push al teléfono sigue pendiente.
+- Los efectos se silencian en la barra de XP. El navegador puede requerir un toque para iniciar el audio. Las animaciones respetan el ajuste de movimiento reducido. Planificar ejercicios conserva tu XP actual.
+
 ### Operaciones autenticadas
 
 - `GET /juego/rutina` devuelve catálogo, semanas guardada y predeterminada, día local, extras y últimos 100 registros. `PUT /juego/rutina` guarda siete listas de lunes a domingo, hasta diez códigos distintos por día. `PUT /juego/entrenamiento/hoy` actualiza los extras. `POST /juego/ejercicios` añade un ejercicio privado.
@@ -93,6 +100,7 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 - `PUT /juego/entrenamientos/{id}/control` selecciona el ejercicio y ajusta o controla el descanso.
 - `POST /juego/entrenamientos` inicia o recupera la sesión y `POST /juego/entrenamientos/{id}/fin` la cierra. `GET /juego/panel` reúne los resúmenes, las estadísticas, las medidas y los retos.
 - `PUT /juego/medidas` guarda los campos enviados por fecha. El envío de `photo: null` retira la foto si se conservan medidas. `GET /juego/medidas/{id}/foto` devuelve la imagen privada y `DELETE /juego/medidas/{id}` borra el registro completo.
+- `GET /juego/panel` incluye los avisos de la cuenta en `inbox`. `POST /juego/avisos/bienvenida` entrega el regalo una vez. `PUT /juego/avisos` acepta una lista de identificadores en `read` o un horario en `slot` (`open`, `morning`, `afternoon`, `night`, `off`).
 - `POST /juego/aventura` recibe una acción (`claim`, `buy`, `equip` o `unequip`) y el código. El servidor comprueba la propiedad, las metas, el saldo y los precios.
 
 Para actualizar un Codespace existente sin perder progreso, sigue [Actualizar el mismo Codespace](.devcontainer/README.md#actualizar-el-mismo-codespace). Incluye la migración y la recarga del catálogo antes de compilar.
