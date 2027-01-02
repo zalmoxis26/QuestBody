@@ -81,6 +81,7 @@ En **Hoy** o **Entrenar**, pulsa **Iniciar** para agrupar registros y medir la d
 - **Repetir** recupera la última carga y repeticiones o la duración anterior fuera de la sesión actual. El lápiz permite corregir registros. Los cambios recalculan volumen, récords y premios.
 - **Tipo de serie y esfuerzo** permite registrar esfuerzo percibido (RPE) y repeticiones en reserva (RIR). Marca las superseries como A y B para descansar al terminar B. En una descendente, guarda cada bajada como una serie. Registra los calentamientos en extras. Suman volumen y XP pero quedan fuera de los récords.
 - Cada misión paga 60 XP una vez al alcanzar 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Las series extra dan 10 XP y las actividades extra dan 1 XP por minuto hasta 60 XP por registro. El nivel máximo es 50 y la XP se sigue acumulando.
+- La barra cuenta cada recompensa confirmada en el juego y en Modo gimnasio. El tramo verde indica la XP nueva. Al llenar la barra, los puntos restantes pasan al siguiente nivel. El botón de sonido silencia los pulsos y el aviso de ascenso. Con movimiento reducido se muestra directamente el resultado.
 
 ## Progreso y aventura
 

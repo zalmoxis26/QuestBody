@@ -1,13 +1,16 @@
 import { Award, Bell, Check, ChevronsUp, Dumbbell, Gem, Gift, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import type { XpGain } from './xp-timeline';
+import { useXpPlayback } from './use-xp-playback';
 import { playGameSound, setSoundEnabled, soundEnabled } from './game-sound';
 import type { PlayerProgress } from './types';
 
 const effects = { welcome: Gift, aurora: Gem, exercise: Dumbbell, bell: Bell, mission: Trophy };
 export type Celebrate = (effect: Exclude<keyof typeof effects, 'mission'>, label: string, detail: string) => void;
 export type XpNotice = {
-    promotion?: string; effect?: keyof typeof effects; detail?: string;
-    id: number; delta: number; levelUp: boolean; label: string; unlocks: string[]; from: number;
+    effect?: keyof typeof effects; detail?: string;
+    id: number; delta: number; label: string; unlocks: string[];
 };
 
 export function Confetti() {
@@ -26,42 +29,71 @@ function Sparks({ large }: { large: boolean }) {
     </span>;
 }
 
-export default function ProgressHud({ progress, notice }: { progress: PlayerProgress | null; notice: XpNotice | null }) {
+type HudProps = {
+    progress: PlayerProgress | null; notice: XpNotice | null; gymMeter: HTMLDivElement | null;
+    gain?: XpGain; queued: boolean; finish: (id: number) => void;
+};
+
+export default function ProgressHud({ progress: confirmed, notice, gain, queued, finish, gymMeter }: HudProps) {
     const [sound, setSound] = useState(soundEnabled);
     const [dismissed, setDismissed] = useState(0);
-    const shown = notice && notice.id !== dismissed ? notice : null;
+    const frame = useXpPlayback(gain, queued, finish);
+    const progress = frame?.progress ?? confirmed;
+    const levelUp = !!(gain && frame && frame.progress.level > gain.before.level);
+    const promotion = gain && frame?.done && gain.before.rank !== gain.after.rank ? gain.after.rank : null;
+    const shown: XpNotice | null = gain && frame ? {
+        id: gain.id, delta: gain.delta, label: gain.label, effect: gain.mission ? 'mission' : undefined,
+        unlocks: frame.done ? gain.unlocks : [],
+    } : notice && notice.id !== dismissed ? notice : null;
     useEffect(() => {
         if (!notice) return;
-        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.detail ? 4200 : notice.levelUp || notice.promotion || notice.unlocks.length || notice.effect ? 3400 : 1800);
+        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.detail ? 4200 : notice.unlocks.length || notice.effect ? 3400 : 1800);
         return () => window.clearTimeout(timeout);
     }, [notice]);
-    const large = shown && (shown.levelUp || shown.promotion || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
-    const Icon = shown?.levelUp || shown?.promotion ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
+    useEffect(() => { setSound(soundEnabled()); }, [gymMeter]);
+    const large = shown && (levelUp || promotion || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
+    const Icon = levelUp || promotion ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
     const maxed = progress?.level === 50;
     const percent = progress ? progress.level_xp / progress.next_level_cost * 100 : 0;
-    return <div className={'qb-xp-hud' + (shown?.levelUp ? ' qb-xp-levelup' : '')}>
+    const headline = levelUp ? '¡Nivel ' + progress?.level + ' alcanzado!' : shown?.label;
+    const track = <div className="qb-xp-track" role="progressbar" aria-label="Experiencia del nivel" aria-valuemin={0}
+        aria-valuemax={progress?.next_level_cost ?? 100} aria-valuenow={progress?.level_xp ?? 0}>
+        <i style={{ width: percent + '%' }}>
+            {frame && !maxed && progress && progress.level_xp > frame.start &&
+                <span style={{ left: (100 * frame.start / progress.level_xp) + '%' }}/>}
+        </i>
+    </div>;
+    const counter = shown && shown.delta !== 0 && <b aria-label={(shown.delta > 0 ? '+' : '') + shown.delta + ' XP'}>
+        {shown.delta > 0 ? '+' : ''}{frame?.earned ?? shown.delta} XP
+    </b>;
+    const charging = frame && !frame.done;
+    if (gymMeter) return createPortal(progress && <div className="qg-level" data-gain={!!gain} data-full={frame?.full || levelUp}>
+        <span>Nv. {progress.level}</span>{track}
+        <span>{maxed ? 'Máx.' : progress.level_xp + '/' + progress.next_level_cost}</span>
+        {gain && <div role="status"><Icon size={15}/>{levelUp ? headline : promotion ?? (maxed ? progress.total_xp + ' XP en total' : headline)}{counter}</div>}
+    </div>, gymMeter);
+
+    return <div className={'qb-xp-hud' + (levelUp ? ' qb-xp-levelup' : '')} data-gain={!!gain} data-full={frame?.full}>
         <div className="qb-xp-top">
             <span className="qb-xp-emblem"><Zap size={21} fill="currentColor"/></span>
             <div className="qb-xp-label"><strong>Nivel {progress?.level ?? '—'}</strong><small>{progress?.rank ?? 'Tu progreso'}</small></div>
             <div className="qb-xp-numbers"><strong>{maxed ? 'MÁXIMO' : progress?.level_xp ?? '—'}{!maxed && <span> / {progress?.next_level_cost ?? '—'} XP</span>}</strong><small>{progress?.total_xp ?? '—'} XP en total</small></div>
             <button type="button" className="qb-sound-toggle" aria-label={sound ? 'Silenciar sonidos' : 'Activar sonidos'} aria-pressed={sound} onClick={() => { setSoundEnabled(!sound); setSound(!sound); if (!sound) playGameSound('select'); }}>{sound ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button>
         </div>
-        <div className="qb-xp-track" role="progressbar" aria-label="Experiencia del nivel" aria-valuemin={0} aria-valuemax={progress?.next_level_cost ?? 100} aria-valuenow={progress?.level_xp ?? 0}>
-            <i style={{ width: percent + '%', '--from': (notice?.from ?? 0) + '%' } as CSSProperties}/>
-        </div>
-        <div className="qb-xp-bottom"><span>{maxed ? 'Nivel máximo alcanzado' : progress ? (progress.next_level_cost - progress.level_xp) + ' XP para el nivel ' + (progress.level + 1) : ' '}</span><span>Fuerza {progress?.strength ?? '—'}</span></div>
-        {large && <Confetti key={'party-' + shown.id}/>}
+        {track}
+        <div className="qb-xp-bottom"><span>{maxed ? 'Nivel máximo alcanzado' : frame?.full ? '¡Barra completa!' : progress ? (progress.next_level_cost - progress.level_xp) + ' XP para el nivel ' + (progress.level + 1) : ' '}</span><span>Fuerza {progress?.strength ?? '—'}</span></div>
+        {large && (!charging || levelUp) && <Confetti key={'party-' + shown.id}/>}
         {shown && <div key={shown.id} data-effect={shown.effect} className={'qb-xp-toast' + (shown.delta < 0 ? ' qb-xp-loss' : '')} role="status">
-            {(shown.delta > 0 || (shown.effect && shown.effect !== 'bell')) && <Sparks large={!!large}/>}
+            {((shown.delta > 0 && (!charging || levelUp)) || (!gain && shown.effect && shown.effect !== 'bell')) && <Sparks large={!!large}/>}
             <Icon size={large ? 27 : 21}/>
             <div>
-                <strong>{shown.levelUp ? '¡Nivel ' + progress?.level + ' alcanzado!' : shown.label}</strong>
-                {shown.promotion && <small>¡Ascenso a {shown.promotion}!</small>}
+                <strong>{headline}</strong>
+                {promotion && <small>¡Ascenso a {promotion}!</small>}
                 {shown.detail && <small>{shown.detail}</small>}
                 {!!shown.unlocks.length && <small>Medalla · {shown.unlocks[0]}{shown.unlocks.length > 1 ? ' y ' + (shown.unlocks.length - 1) + ' más' : ''}</small>}
-                {shown.levelUp && !shown.promotion && <small>{progress?.rank} · {shown.label}</small>}
+                {levelUp && !promotion && <small>{progress?.rank} · {shown.label}</small>}
             </div>
-            {shown.delta !== 0 && <b>{shown.delta > 0 ? '+' : ''}{shown.delta} XP</b>}
+            {counter}
         </div>}
     </div>;
 }

@@ -76,7 +76,20 @@
 .qb-playing .qb-xp-levelup { border-color: #fcd58c; }
 .qb-playing .qb-xp-levelup .qb-xp-toast { padding: 16px; background: linear-gradient(145deg,#503728,#271f32); color: #ffdf9a; border-color: #d8b368; }
 .qb-xp-levelup .qb-xp-emblem { animation: qb-snap .65s ease-out; }
-.qb-xp-levelup .qb-xp-track i { animation: qb-level-fill 1.2s ease-in-out; }
+/* The counter and the track use the same animation clock. */
+.qb-playing .qb-xp-track i { transition:none; }
+.qb-playing [data-gain=true] .qb-xp-track { box-shadow:0 0 12px #9476f855; }
+.qb-playing [data-gain=true] .qb-xp-track i > span {
+    position:absolute; inset:0 0 0 auto; background:linear-gradient(90deg,#63dcb2,#caff76);
+    border-right:3px solid #fff; box-shadow:0 0 10px #bafd93; border-radius:0 10px 10px 0;
+}
+.qb-playing .qb-xp-hud[data-gain=true] { border-color:#9f85f3; box-shadow:0 0 22px #9058e63b; }
+.qb-playing .qb-xp-hud[data-gain=true] .qb-xp-numbers strong { color:#cbff9a; }
+.qb-playing [data-full=true] .qb-xp-track i, .qb-playing [data-full=true] .qb-xp-track i > span {
+    background:linear-gradient(95deg,#ffd886,#fff8d8); box-shadow:0 0 18px #ffc457;
+}
+.qb-playing .qb-xp-hud:is([data-full=true],.qb-xp-levelup) { border-color:#ffd889; }
+.qb-playing .qb-xp-hud[data-gain=true] .qb-xp-toast b { min-width:6ch; text-align:right; font-variant-numeric:tabular-nums; }
 .qb-sparks { position: absolute; top: 50%; left: 23px; pointer-events: none; }
 .qb-xp-levelup .qb-sparks { left: 50%; }
 .qb-sparks i { position:absolute; width: 4px; height: 8px; border-radius: 3px; background: #d4fa85; animation: qb-spark .84s var(--delay) ease-out both; }
@@ -87,7 +100,6 @@
     25% { opacity: 1; }
     to { transform: rotate(var(--angle)) translateY(calc(-1 * var(--distance))) scale(.2); opacity: 0; }
 }
-@keyframes qb-level-fill { 0% { width:var(--from); } 40%,50% { width:100%; } 51% { width:0; } }
 @keyframes qb-notice { from { opacity: 0; transform: translate(-50%,-12px) scale(.88); } }
 @keyframes qb-enter { from { opacity: 0; transform: translateY(6px); } }
 @keyframes qb-snap { 0% { transform: scale(.68); } 52% { transform: scale(1.19); } 100% { transform: scale(1); } }

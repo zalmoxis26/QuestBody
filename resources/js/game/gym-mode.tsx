@@ -6,8 +6,8 @@ import { playGameSound, setSoundEnabled, soundEnabled } from './game-sound';
 import { clock, type Control, type Run, RunSummary, useJournal } from './journal';
 import GymFields, { recordLabel, type GymHistory, type GymRecord, type GymValues } from './gym-fields';
 import { EditEntry, effortLabel } from './set-tools';
-import type { Celebrate, XpNotice } from './progress-hud';
-import type { AvatarAppearance, MissionResponse, MissionSummary, PlayerProgress, ProgressChange, ProgressHandler, SetCorrection, SetResponse, TodayResponse, TrainingResponse, Unit } from './types';
+import type { Celebrate } from './progress-hud';
+import type { AvatarAppearance, MissionResponse, MissionSummary, ProgressChange, ProgressHandler, SetCorrection, SetResponse, TodayResponse, TrainingResponse, Unit } from './types';
 
 type Source = 'mission' | 'extra';
 type Exercise = MissionSummary['exercise'];
@@ -40,8 +40,8 @@ function itemStatus(item: Item, routine: TrainingResponse | null) {
     return count ? count + ' registro' + (count === 1 ? '' : 's') : 'Extra';
 }
 
-export default function GymMode({ unit, progress, notice, onProgress, onAppearance, celebrate, onExit }: {
-    unit: Unit; progress: PlayerProgress | null; notice: XpNotice | null; onProgress: ProgressHandler;
+export default function GymMode({ unit, meterRef, onProgress, onAppearance, celebrate, onExit }: {
+    unit: Unit; meterRef: (element: HTMLDivElement | null) => void; onProgress: ProgressHandler;
     onAppearance: (avatar: AvatarAppearance) => void; celebrate: Celebrate; onExit: () => void;
 }) {
     const { report, active, refresh, synced, until, control, controlBusy, controlError } = useJournal();
@@ -62,7 +62,6 @@ export default function GymMode({ unit, progress, notice, onProgress, onAppearan
     const [showLibrary, setShowLibrary] = useState(false);
     const [saveVersion, setSaveVersion] = useState(0);
     const [dockAction, setDockAction] = useState<HTMLDivElement | null>(null);
-    const [noticeSeen, setNoticeSeen] = useState<number | null>(null);
     const picker = useRef<HTMLDialogElement>(null);
     const running = useRef(false);
     const historyVersion = useRef(0);
@@ -124,11 +123,6 @@ export default function GymMode({ unit, progress, notice, onProgress, onAppearan
         const timer = window.setInterval(() => setNow(Date.now()), 500);
         return () => window.clearInterval(timer);
     }, [active?.id]);
-    useEffect(() => {
-        if (!notice) return;
-        const timer = window.setTimeout(() => setNoticeSeen(notice.id), 2600);
-        return () => clearTimeout(timer);
-    }, [notice]);
     useEffect(() => {
         if (!pending) return;
         const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -306,7 +300,6 @@ export default function GymMode({ unit, progress, notice, onProgress, onAppearan
 
     const elapsed = active ? clock(active.seconds + Math.max(0, now - synced) / 1000) : '00:00';
     const remaining = Math.max(0, Math.ceil((until - now) / 1000));
-    const visibleNotice = notice && notice.id !== noticeSeen && ['mission', 'set', 'xp', 'aurora', 'exercise'].includes(notice.effect ?? 'set') ? notice : null;
     const medals = report?.medals.filter(m => m.pending).length ?? 0;
     const entries = current && historyValid && history.today.filter(row => row.source === current.source) || [];
     const available = current && !missionDone(currentMission) && currentMission?.status !== 'expired';
@@ -328,8 +321,7 @@ export default function GymMode({ unit, progress, notice, onProgress, onAppearan
                 <div><Dumbbell size={17}/><strong>{active?.sets ?? 0}</strong><small>Series</small></div>
                 <div><Zap size={17}/><strong>+{active?.xp ?? 0}</strong><small>XP sesión</small></div>
             </div>
-            {progress && <div className="qg-level"><span>Nv. {progress.level}</span><i><i style={{ width: (100 * progress.level_xp / progress.next_level_cost) + '%' }}/></i>
-                <span>{progress.level === 50 ? 'Máx.' : progress.level_xp + '/' + progress.next_level_cost}</span></div>}
+            <div className="qg-meter" ref={meterRef}/>
             {(error || controlError) && <div className="qg-warning" role="alert">{error || controlError}
                 {!pending && <button type="button" disabled={locked} onClick={() => void refreshAll()}><RefreshCw size={15}/> Actualizar</button>}</div>}
             {pending && <div className="qg-warning" role="status"><span>{busy ? 'Guardando registro…' : 'Registro pendiente de confirmar'}</span>
@@ -383,7 +375,7 @@ export default function GymMode({ unit, progress, notice, onProgress, onAppearan
             </>}
         </div>
         {!summary && <footer className="qg-dock">
-            {message && <div className="qg-saved" role="status"><CircleCheck size={17}/>{message}{visibleNotice?.levelUp && <strong> · ¡Nivel {progress?.level}!</strong>}</div>}
+            {message && <div className="qg-saved" role="status"><CircleCheck size={17}/>{message}</div>}
             {!!medals && <div className="qg-awards"><Zap size={13}/>{medals} {medals === 1 ? 'medalla pendiente' : 'medallas pendientes'} de celebrar al salir</div>}
             {active && <>
                 <div className="qg-rest">

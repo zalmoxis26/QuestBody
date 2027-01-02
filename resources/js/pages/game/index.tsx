@@ -13,6 +13,7 @@ import type { InventoryTab } from '@/game/wardrobe';
 import GymMode from '@/game/gym-mode';
 import NotificationBell, { type Notice } from '@/game/notification-bell';
 import ProgressHud, { type Celebrate, type XpNotice } from '@/game/progress-hud';
+import { startingProgress, type XpGain } from '@/game/xp-timeline';
 import { MedalDetail } from '@/game/medal-gallery';
 import MedalCelebration from '@/game/medal-celebration';
 import { playGameSound, playMedalSound, prepareGameSound } from '@/game/game-sound';
@@ -52,12 +53,17 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const previousProgress = useRef<PlayerProgress | null>(null);
     const noticeCounter = useRef(0);
     const [xpNotice, setXpNotice] = useState<XpNotice | null>(null);
+    const [gains, setGains] = useState<XpGain[]>([]);
+    const [gymMeter, setGymMeter] = useState<HTMLDivElement | null>(null);
+    const finishGain = useCallback((id: number) => {
+        setGains(queue => queue[0]?.id === id ? queue.slice(1) : queue);
+    }, []);
     const [missionRevision, setMissionRevision] = useState(0);
     const [showCharacter, setShowCharacter] = useState(false);
     const [dailyCodes, setDailyCodes] = useState<string[]>([]);
     const refreshMissions = useCallback(() => setMissionRevision((value) => value + 1), []);
     const celebrate = useCallback<Celebrate>((effect, label, detail) => {
-        setXpNotice({ id: ++noticeCounter.current, delta: 0, label, levelUp: false, unlocks: [], from: 0, effect, detail });
+        setXpNotice({ id: ++noticeCounter.current, delta: 0, label, unlocks: [], effect, detail });
         playGameSound(effect);
         if (effect !== 'bell') setCelebration(Date.now());
     }, []);
@@ -74,15 +80,19 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         previousProgress.current = next;
         setProgress(next);
         if (!action && !delta) return;
-        const levelUp = delta > 0 && previous !== null && next.level > previous.level;
-        const promoted = delta > 0 && previous && previous.rank !== next.rank;
+        const id = ++noticeCounter.current;
         const label = action === 'edit' || action === 'remove' || delta < 0 ? 'Registro corregido'
             : action === 'mission' ? '¡Misión completada!' : action === 'set' ? '¡Buen avance!' : '¡Actividad registrada!';
-        const from = previous ? previous.level_xp / previous.next_level_cost * 100 : 0;
-        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, promotion: promoted ? next.rank : undefined, unlocks, from, effect: action === 'mission' ? 'mission' : undefined });
-        playGameSound(levelUp ? 'level' : promoted ? 'promote' : action === 'remove' || delta < 0 ? 'remove'
-            : unlocks.length ? 'medal' : action === 'mission' ? 'mission' : action === 'set' ? 'set' : 'xp');
-        if (levelUp || action === 'mission') setCelebration(Date.now());
+        if (delta > 0) {
+            const before = startingProgress(previous, next, delta);
+            setXpNotice(null);
+            setGains(queue => [...queue, { id, before, after: next, delta, label, mission: action === 'mission', unlocks }]);
+            if (next.level > before.level || action === 'mission') setCelebration(Date.now());
+        } else {
+            if (delta < 0) setGains([]);
+            setXpNotice({ id, delta, label, unlocks });
+            playGameSound(action === 'remove' || delta < 0 ? 'remove' : unlocks.length ? 'medal' : action === 'set' ? 'set' : 'save');
+        }
         setCollectionVersion((value) => value + 1);
     }, []);
     const updateFromHistory = useCallback<ProgressHandler>((next, delta, unlocks, action) => {
@@ -255,7 +265,8 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                                         className={activeTab === key ? 'qb-game-tab-active' : ''}><Icon size={19}/>{label}</button>
                                 ))}
                             </nav>
-                            <ProgressHud progress={progress} notice={xpNotice}/>
+                            <ProgressHud progress={progress} notice={xpNotice} gain={gains[0]} queued={gains.length > 1}
+                                finish={finishGain} gymMeter={gymMeter}/>
                             {journal.error && <div role="alert" className="qb-alert">No pudimos sincronizar el panel. <button type="button" onClick={() => void journal.refresh()}>Actualizar</button></div>}
                             <WorkoutBar onGym={openGym} visible={!gymVisible && (activeTab === 'today' || activeTab === 'training')} onLocate={() => switchTab('today')}/>
                             <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onCodes={setDailyCodes} onPlan={() => switchTab('training')} /></div>
@@ -269,11 +280,11 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                     </>}
                 </section>
             </main>
-            {gymVisible && <Journal.Provider value={journal}><GymMode unit={profile?.unit ?? 'kg'} progress={progress} notice={xpNotice}
+            {gymVisible && <Journal.Provider value={journal}><GymMode unit={profile?.unit ?? 'kg'} meterRef={setGymMeter}
                 onProgress={updateProgress} onAppearance={setAppearance} celebrate={celebrate} onExit={closeGym}/></Journal.Provider>}
             {playing && detail && <MedalDetail key={detail.code} medal={detail} close={() => setSelectedMedal(null)}/>}
-            {playing && journal.report && <MedalCelebration paused={gymVisible} medals={journal.report.medals}
-                delay={xpNotice?.effect === 'welcome' ? 3600 : xpNotice?.levelUp || xpNotice?.effect === 'aurora' ? 2350 : 1250}/>}
+            {playing && journal.report && <MedalCelebration paused={gymVisible || gains.length > 0} medals={journal.report.medals}
+                delay={xpNotice?.effect === 'welcome' ? 3600 : xpNotice?.effect === 'aurora' ? 2350 : 1250}/>}
         </div>
     );
 }

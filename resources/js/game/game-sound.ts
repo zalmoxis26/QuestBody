@@ -78,11 +78,21 @@ export function playGameSound(kind: keyof typeof sounds) {
         if (now - lastTap < 45) return;
         lastTap = now;
     }
+    playPulses(sounds[kind]);
+}
+
+// Short low-volume clicks rise with the count, independently of frame rate.
+export function playXpTick(fraction: number) {
+    if (!enabled || typeof window === 'undefined') return;
+    const hz = 490 + 680 * fraction;
+    playPulses([[hz * .7, hz, 0, .076, .035, 'triangle'], [hz * 1.95, hz * 1.7, .004, .053, .012]]);
+}
+
+function playPulses(pulses: Pulse[]) {
     prepareGameSound();
     if (!context || !output || context.state !== 'running') return;
     try {
         const audio = context;
-        const pulses: Pulse[] = sounds[kind];
         for (const [from, to, delay, length, peak, waveform] of pulses) {
             const start = audio.currentTime + delay;
             const oscillator = audio.createOscillator();
