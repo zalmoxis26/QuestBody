@@ -1,0 +1,22 @@
+{
+    "gear_wrap_2": {"kind": "wrap", "name": "Vendas Centella", "level": 2, "light": "#caff50", "dark": "#2d671c"},
+    "gear_watch_3": {"kind": "watch", "name": "Reloj Polar", "level": 3, "light": "#50e8ff", "dark": "#154c8a"},
+    "gear_beads_4": {"kind": "beads", "name": "Pulsera de jade", "level": 4, "light": "#5df2b1", "dark": "#067466"},
+    "gear_guard_5": {"kind": "guard", "name": "Brazal de cobre", "level": 5, "light": "#ffb277", "dark": "#963d21"},
+    "gear_glove_6": {"kind": "glove", "name": "Guantes Fénix", "level": 6, "light": "#ff6855", "dark": "#8b193e"},
+    "gear_wrap_7": {"kind": "wrap", "name": "Vendas de marea", "level": 7, "light": "#60c5ff", "dark": "#2040aa"},
+    "gear_watch_8": {"kind": "watch", "name": "Reloj Ámbar", "level": 8, "light": "#ffca53", "dark": "#944711"},
+    "gear_beads_9": {"kind": "beads", "name": "Pulsera de ónix", "level": 9, "light": "#a7b8d5", "dark": "#262742"},
+    "gear_guard_10": {"kind": "guard", "name": "Brazal de escarcha", "level": 10, "light": "#a3faff", "dark": "#29759c"},
+    "gear_glove_12": {"kind": "glove", "name": "Guantes Sombra", "level": 12, "light": "#a090ff", "dark": "#302666"},
+    "gear_wrap_14": {"kind": "wrap", "name": "Vendas Sakura", "level": 14, "light": "#ffadd8", "dark": "#ab2661"},
+    "gear_watch_16": {"kind": "watch", "name": "Reloj de plasma", "level": 16, "light": "#fc70ff", "dark": "#7126be"},
+    "gear_beads_18": {"kind": "beads", "name": "Pulsera solar", "level": 18, "light": "#ffe989", "dark": "#ea7518"},
+    "gear_guard_20": {"kind": "guard", "name": "Brazal de obsidiana", "level": 20, "light": "#c79aff", "dark": "#491e6b"},
+    "gear_glove_23": {"kind": "glove", "name": "Guantes Dragón", "level": 23, "light": "#53ffd3", "dark": "#04787c"},
+    "gear_wrap_26": {"kind": "wrap", "name": "Vendas de eclipse", "level": 26, "light": "#ffe16b", "dark": "#30224c"},
+    "gear_watch_30": {"kind": "watch", "name": "Reloj Supernova", "level": 30, "light": "#ff8e63", "dark": "#6c1fc8"},
+    "gear_beads_35": {"kind": "beads", "name": "Pulsera de aurora", "level": 35, "light": "#76ffec", "dark": "#7762ff"},
+    "gear_guard_42": {"kind": "guard", "name": "Brazal de titán", "level": 42, "light": "#ffdf7b", "dark": "#b45c23"},
+    "gear_glove_50": {"kind": "glove", "name": "Guantes de leyenda", "level": 50, "light": "#fff4bd", "dark": "#d9970f"}
+}

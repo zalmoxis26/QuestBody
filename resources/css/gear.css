@@ -1,0 +1,31 @@
+.qb-gear-tabs { display:flex; flex-wrap:wrap; gap:5px; margin:12px 0; }
+.qb-gear-tabs button { padding:9px 10px; font-size:12px; background:#202338; color:#cac9e0; border-radius:10px; }
+.qb-gear-tabs button[aria-pressed=true] { background:#423460; color:#f0eaff; }
+.qb-gear-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(43%,150px),1fr)); gap:10px; max-height:65svh; overflow-y:auto; scrollbar-color:#685791 #161827; padding-right:3px; }
+.qb-gear-card { display:grid; grid-template-rows:auto 1fr auto; gap:8px; text-align:center; min-width:0; border-radius:17px; padding:8px; background:#171a2a; border:1px solid #37394b; }
+.qb-gear-card[data-equipped=true] { border-color:var(--qb-accent); }
+.qb-gear-card strong { align-self:center; font-size:14px; line-height:1.2; }
+.qb-gear-card button { min-height:40px; font-size:13px; font-weight:750; border-radius:10px; color:#192210; background:var(--qb-accent); display:flex; justify-content:center; align-items:center; gap:4px; }
+.qb-gear-card button:disabled { color:#c1bed4; background:#282d40; font-size:12px; }
+.qb-gear-art { display:grid; place-items:center; position:relative; height:109px; border-radius:12px; background:radial-gradient(ellipse at 50% 56%, color-mix(in srgb,var(--gear-dark) 54%,#202236),#10121f 80%); overflow:hidden; }
+.qb-gear-art>svg { position:absolute; top:8px; right:8px; color:#e3dff6; }
+.qb-gear-pair { display:flex; align-items:center; gap:12px; transform:rotate(-14deg); filter:drop-shadow(0 8px 5px #06071b99); }
+.qb-gear-pair i { position:relative; width:30px; height:40px; display:block; }
+.qb-gear-pair i+i { transform:translateY(6px) rotate(22deg); }
+.qb-char-wrap[data-gear],.qb-gear-pair i { border:1px solid var(--gear-light); border-radius:18%; background:linear-gradient(95deg,#fff4,transparent 52%,#0005),repeating-linear-gradient(16deg,var(--gear-dark) 0 5px,var(--gear-light) 5px 9px); box-shadow:inset 2px 1px 4px #fff5,inset -3px -1px 4px #0005; }
+.qb-gear-pair i[data-gear=watch] { width:24px; height:58px; }
+.qb-gear-pair i[data-gear=watch],.qb-char-wrap[data-gear=watch] { background:var(--gear-dark); border-radius:14%; }
+[data-gear=watch]::after { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:140%; aspect-ratio:1; border-radius:28%; border:3px solid var(--gear-light); background:radial-gradient(circle,transparent 29%,var(--gear-light) 32% 42%,transparent 45%),linear-gradient(145deg,#465367,#0c0d18 60%); box-shadow:0 2px 5px #0008; }
+.qb-gear-pair i[data-gear=beads] { width:37px; height:43px; border-radius:50%; background:none; border:8px dotted var(--gear-light); box-shadow:0 0 0 2px var(--gear-dark),inset 0 0 0 2px var(--gear-dark); }
+.qb-char-wrap[data-gear=beads] { height:10px; background:radial-gradient(circle at 35% 35%,#fff,var(--gear-light) 24%,var(--gear-dark) 65%,transparent 70%) 0 0/9px 9px; border:0; }
+.qb-gear-pair i[data-gear=guard],.qb-char-wrap[data-gear=guard] { background:linear-gradient(105deg,var(--gear-light),var(--gear-dark) 35% 68%,var(--gear-light)); border-block:4px solid var(--gear-light); clip-path:polygon(0 0,100% 0,90% 88%,50% 100%,10% 88%); }
+.qb-gear-pair i[data-gear=guard] { height:52px; width:36px; }
+[data-gear=guard]::before { content:''; width:37%; aspect-ratio:1; position:absolute; left:31%; top:30%; transform:rotate(45deg); background:linear-gradient(135deg,white,var(--gear-light) 48%,var(--gear-dark)); box-shadow:0 0 7px var(--gear-light); }
+.qb-gear-pair i[data-gear=glove],.qb-char-wrap[data-gear=glove] { background:linear-gradient(100deg,#fff3,transparent 65%),linear-gradient(var(--gear-light) 17%,var(--gear-dark) 18% 46%,var(--gear-light) 47% 75%,var(--gear-dark) 76%); border-radius:15% 15% 43% 43%; }
+.qb-char-wrap[data-gear=glove] { height:32px; bottom:-1px; }
+[data-gear=glove]::after { content:''; position:absolute; top:33%; right:-18%; width:35%; height:41%; background:var(--gear-dark); border:1px solid var(--gear-light); border-radius:45%; }
+.qb-gear-pair i+i[data-gear=glove]::after,.qb-char-arm-right [data-gear=glove]::after { left:-18%; right:auto; }
+@media(prefers-reduced-motion:no-preference) {
+    .qb-gear-card[data-equipped=true] .qb-gear-pair { animation:qb-gear-bob 2.6s ease-in-out infinite alternate; }
+    @keyframes qb-gear-bob { to { translate:0 -5px; rotate:5deg; } }
+}
