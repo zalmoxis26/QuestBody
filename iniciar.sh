@@ -2,7 +2,6 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-project_dir=$(pwd -P)
 log_dir=/tmp/questbody
 mkdir -p "$log_dir"
 
@@ -31,41 +30,10 @@ if [[ ! -f public/build/manifest.json ]]; then
     npm run build
 fi
 
-# Artisan puede dejar un proceso hijo de PHP escuchando en el puerto.
-# Solo detenemos procesos PHP de este proyecto que sean Artisan o su servidor 8000.
-while IFS= read -r pid; do
-    [[ -n "$pid" ]] || continue
-    process_dir=$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)
-    [[ "$process_dir" == "$project_dir" ]] || continue
-    args=()
-    mapfile -d '' -t args < "/proc/$pid/cmdline" 2>/dev/null || continue
-    [[ ${#args[@]} -gt 1 ]] || continue
-    executable=${args[0]##*/}
-    [[ "$executable" =~ ^php([0-9]+(\.[0-9]+)*)?$ ]] || continue
-    stop=false
-    if [[ "${args[1]##*/}" == artisan && "${args[2]:-}" == serve ]]; then
-        stop=true
-    else
-        for ((i=1; i+1<${#args[@]}; i++)); do
-            if [[ "${args[i]}" == -S && "${args[i+1]}" =~ ^(0\.0\.0\.0|127\.0\.0\.1|localhost|\[::\]):8000$ ]]; then
-                stop=true
-            fi
-        done
-    fi
-    if [[ "$stop" == true ]]; then
-        kill "$pid" 2>/dev/null || true
-    fi
-done < <(pgrep -u "$(id -u)" -f '[p]hp' || true)
-
-# Dar tiempo a que el servidor anterior libere el puerto.
-for _ in {1..20}; do
-    if ! curl -fsS --max-time 1 http://127.0.0.1:8000/up >/dev/null 2>&1; then break; fi
-    sleep 0.25
-done
-if curl -fsS --max-time 1 http://127.0.0.1:8000/up >/dev/null 2>&1; then
-    echo 'El puerto 8000 ya está ocupado. Revisa el proceso que lo está usando.' >&2
-    exit 1
-fi
+# Aplicar el mismo reinicio que funcionó en Codespaces.
+# Los patrones entre corchetes evitan que pkill coincida consigo mismo.
+pkill -f '[a]rtisan serve' || true
+pkill -f '[0].0.0.0:8000' || true
 
 setsid env XDEBUG_MODE=off php artisan serve --no-reload --host=0.0.0.0 --port=8000 >"$log_dir/laravel.log" 2>&1 </dev/null &
 server_pid=$!
