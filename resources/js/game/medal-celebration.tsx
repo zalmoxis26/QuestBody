@@ -6,7 +6,7 @@ import { MedalArt, metalStyle, ranks } from './medal-gallery';
 import { Confetti } from './progress-hud';
 import type { EvolvingMedal } from './types';
 
-export default function MedalCelebration({ medals, delay }: { medals: EvolvingMedal[]; delay: number }) {
+export default function MedalCelebration({ medals, delay, paused = false }: { medals: EvolvingMedal[]; delay: number; paused?: boolean }) {
     const modal = useRef<HTMLDialogElement>(null);
     const [queue, setQueue] = useState<EvolvingMedal[]>([]);
     const [index, setIndex] = useState(0);
@@ -18,7 +18,7 @@ export default function MedalCelebration({ medals, delay }: { medals: EvolvingMe
     const more = index < queue.length - 1;
 
     useEffect(() => {
-        if (!pending || current || requesting.current || processed.current === pending || retry) return;
+        if (paused || !pending || current || requesting.current || processed.current === pending || retry) return;
         let timer: number;
         async function show() {
             // Avoid interrupting a rest editor, a prize, the inbox or an active form field.
@@ -37,10 +37,10 @@ export default function MedalCelebration({ medals, delay }: { medals: EvolvingMe
         }
         timer = window.setTimeout(show, delay);
         return () => clearTimeout(timer);
-    }, [pending, current, delay, retry]);
+    }, [pending, current, delay, retry, paused]);
 
     useEffect(() => {
-        if (!current) return;
+        if (!current || paused) return;
         const dialog = modal.current;
         if (!dialog?.open) dialog?.showModal();
         if (current.previous) playGameSound('promote');
@@ -51,9 +51,9 @@ export default function MedalCelebration({ medals, delay }: { medals: EvolvingMe
             else dialog?.close();
         }, 3900);
         return () => { clearTimeout(sound); clearTimeout(advance); };
-    }, [current, more]);
+    }, [current, more, paused]);
 
-    if (retry) return <button type="button" className="qm-retry" onClick={() => setRetry(false)}>Reintentar celebración de medallas</button>;
+    if (retry && !paused) return <button type="button" className="qm-retry" onClick={() => setRetry(false)}>Reintentar celebración de medallas</button>;
     return <dialog className="qm-show" ref={modal} aria-labelledby="qm-title" onClose={() => { setIndex(0); setQueue([]); }}
         style={metalStyle(current?.tier ?? 0)}>
         {current && <>

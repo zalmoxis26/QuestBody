@@ -253,6 +253,82 @@ class GameJournalTest extends TestCase
         $this->getJson('/juego/panel')->assertOk()->assertJsonPath('runs.0.volume', 200);
     }
 
+
+    public function test_gym_history_combines_mission_and_extra_sets_from_last_visit_and_keeps_units(): void
+    {
+        $url = '/juego/gimnasio/ejercicios/bench_press/historial';
+        $this->getJson($url)->assertUnauthorized();
+        $owner = $this->createCharacter();
+        $this->getJson($url)->assertOk()->assertJsonPath('previous', null)->assertJsonCount(0, 'today');
+        $this->putJson('/juego/rutina', ['week' => array_fill(0, 7, ['bench_press'])])->assertOk();
+        $mission = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions.0');
+        $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $session = $this->postJson("/juego/misiones/{$mission['id']}/sesion")->assertOk()->json('mission.session.id');
+        $series = "/juego/sesiones/$session/series";
+        $input = ['load' => 50, 'reps' => 10, 'unit' => 'kg', 'training_run_id' => $run];
+        $first = $input + ['request_id' => (string) Str::uuid(), 'position' => 1];
+        $this->postJson($series, array_replace($first, ['training_run_id' => $run + 1]))->assertConflict();
+        $this->postJson($series, $first)->assertCreated();
+        $this->travel(10)->seconds();
+        $extra = ['exercise_code' => 'bench_press', 'request_id' => (string) Str::uuid(),
+            'training_run_id' => $run, 'load' => 110, 'unit' => 'lb', 'reps' => 9, 'kind' => 'warmup'];
+        $this->postJson('/juego/actividades', $extra)->assertCreated()->assertJsonPath('xp_delta', 10);
+        $id = $this->getJson('/juego/rutina')->assertOk()->json('activities.0.id');
+        for ($position = 2; $position <= $mission['target_sets']; $position++) {
+            $this->travel(10)->seconds();
+            $last = $input + ['request_id' => (string) Str::uuid(), 'position' => $position];
+            $this->postJson($series, $last)->assertCreated()->assertJsonPath('xp_delta', $position === $mission['target_sets'] ? 60 : 0);
+        }
+        $total = $mission['target_sets'] + 1;
+        $this->getJson($url)->assertOk()->assertJsonPath('previous', null)->assertJsonCount($total, 'current');
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertOk();
+        $this->postJson('/juego/actividades', $extra)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('xp_delta', 0);
+        $this->postJson($series, $last)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('xp_delta', 0);
+        $this->postJson('/juego/actividades', array_replace($extra, ['request_id' => (string) Str::uuid()]))->assertConflict();
+        $this->travel(7)->days();
+        $newRun = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $history = $this->getJson($url)->assertOk()
+            ->assertJsonPath('run_id', $newRun)->assertJsonPath('previous.run_id', $run)
+            ->assertJsonPath('previous.date', '2027-01-04')->assertJsonCount($total, 'previous.entries')
+            ->assertJsonCount(0, 'today')->assertJsonCount(0, 'current')
+            ->assertJsonPath('previous.entries.0.source', 'mission')->assertJsonPath('previous.entries.0.unit', 'kg')
+            ->assertJsonPath('previous.entries.1.source', 'extra')->assertJsonPath('previous.entries.1.unit', 'lb')
+            ->assertJsonPath('previous.entries.1.reps', 9)->assertJsonPath('previous.entries.1.kind', 'warmup')->json('previous');
+        $this->activity('bench_press', ['load' => 55, 'unit' => 'kg', 'reps' => 10, 'training_run_id' => $newRun]);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'today')->assertJsonCount(1, 'current')->assertJsonPath('previous', $history);
+        $this->putJson("/juego/actividades/$id", ['load' => 115, 'unit' => 'lb', 'reps' => 9])->assertOk();
+        $this->assertEquals(115, $this->getJson($url)->assertOk()->json('previous.entries.1.load'));
+        $this->deleteJson("/juego/actividades/$id")->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonCount($total - 1, 'previous.entries');
+        $this->createCharacter();
+        $this->getJson($url)->assertOk()->assertJsonPath('previous', null)->assertJsonCount(0, 'today');
+        $this->getJson('/juego/gimnasio/ejercicios/invalid/historial')->assertNotFound();
+        $this->actingAs($owner);
+        $this->getJson($url)->assertOk()->assertJsonPath('run_id', $newRun);
+    }
+
+    public function test_gym_history_handles_legacy_timed_records_and_same_day_visits(): void
+    {
+        $this->createCharacter();
+        $url = '/juego/gimnasio/ejercicios/walking/historial';
+        $this->activity('walking', ['minutes' => 4]);
+        $this->travel(1)->day();
+        $this->activity('walking', ['minutes' => 10]);
+        $this->travel(1)->minute();
+        $this->activity('walking', ['minutes' => 15]);
+        $this->getJson($url)->assertOk()->assertJsonPath('previous.run_id', null)
+            ->assertJsonPath('previous.date', '2027-01-05')->assertJsonCount(2, 'previous.entries')
+            ->assertJsonPath('previous.entries.1.minutes', 15)->assertJsonPath('previous.entries.1.unit', null);
+        $run = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $this->travel(1)->minute();
+        $this->activity('walking', ['minutes' => 20, 'training_run_id' => $run]);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'current')->assertJsonCount(2, 'previous.entries');
+        $this->postJson("/juego/entrenamientos/$run/fin")->assertOk();
+        $next = $this->postJson('/juego/entrenamientos', ['request_id' => (string) Str::uuid()])->assertCreated()->json('id');
+        $this->getJson($url)->assertOk()->assertJsonPath('run_id', $next)->assertJsonPath('previous.run_id', $run)
+            ->assertJsonCount(1, 'previous.entries')->assertJsonPath('previous.entries.0.minutes', 20)->assertJsonCount(3, 'today')->assertJsonCount(0, 'current');
+    }
+
     public function test_private_exercise_is_usable_only_by_owner(): void
     {
         $this->createCharacter();
@@ -264,6 +340,7 @@ class GameJournalTest extends TestCase
         $this->postJson('/juego/misiones/hoy')->assertOk()->assertJsonPath('missions.0.exercise.code', $code);
         $this->createCharacter();
         $this->getJson('/juego/rutina')->assertOk()->assertJsonMissing(['code' => $code]);
+        $this->getJson('/juego/gimnasio/ejercicios/'.$code.'/historial')->assertNotFound();
         $this->putJson('/juego/rutina', compact('week'))->assertUnprocessable();
         $this->postJson('/juego/actividades', ['exercise_code' => $code, 'request_id' => (string) Str::uuid(), 'reps' => 5, 'unit' => 'kg', 'load' => 10])->assertUnprocessable();
     }

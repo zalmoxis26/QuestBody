@@ -8,6 +8,7 @@ import TodayMission from '@/game/today-mission';
 import PlayerCollection, { type Page } from '@/game/player-collection';
 import { Journal, useJournalState, WorkoutBar } from '@/game/journal';
 import Training from '@/game/training';
+import GymMode from '@/game/gym-mode';
 import NotificationBell, { type Notice } from '@/game/notification-bell';
 import ProgressHud, { type Celebrate, type XpNotice } from '@/game/progress-hud';
 import { MedalDetail } from '@/game/medal-gallery';
@@ -20,6 +21,7 @@ import '../../../css/game-board.css';
 import '../../../css/training-hub.css';
 import '../../../css/notifications.css';
 import '../../../css/medals.css';
+import '../../../css/gym-mode.css';
 
 const goals = [
     { key: 'fuerza', label: 'Fuerza', detail: 'Entrenamiento con pesas', icon: Dumbbell },
@@ -35,6 +37,7 @@ function browserTimezone() {
 type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppearance | null; avatarCatalog: AvatarCatalog };
 
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
+    const [gym, setGym] = useState(false);
     const [selectedMedal, setSelectedMedal] = useState<string | null>(null);
     const [shop, setShop] = useState(false);
     const [page, setPage] = useState<Page>('Medallas');
@@ -125,6 +128,18 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
 
     const playing = !editing && !showAvatar;
     const journal = useJournalState(playing, collectionVersion + missionRevision);
+    const gymVisible = playing && gym;
+    function openGym() {
+        setGym(true);
+        playGameSound('open');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    function closeGym() {
+        setGym(false);
+        refreshMissions();
+        void journal.refresh();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     const detail = journal.report?.medals.find(m => m.code === selectedMedal);
     function inspectMedal(code: string) {
         const medal = journal.report?.medals.find(m => m.code === code);
@@ -155,7 +170,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     return (
         <div data-frame={frame} className={playing ? 'qb-shell qb-playing' : 'qb-shell'}>
             <Head title={editing ? 'Tu perfil' : showAvatar ? 'Tu avatar' : 'Tu partida'} />
-            <header className="qb-header">
+            <header className="qb-header" hidden={gymVisible}>
                 <Link href="/" className="qb-brand"><span className="qb-logo"><Dumbbell size={22}/></span><span>Quest<span className="qb-accent">Body</span></span></Link>
                 {playing && <NotificationBell report={journal.report} refresh={journal.refresh} navigate={visitNotice}
                     celebrate={celebrate} alias={form.alias} timezone={form.timezone}/>}
@@ -169,7 +184,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                 )}
                 <Link href={logout()} as="button" className="qb-text-button" aria-label="Salir"><LogOut size={17}/> <span>Salir</span></Link>
             </header>
-            <main className="qb-onboarding">
+            <main className="qb-onboarding" hidden={gymVisible}>
                 {!playing && <aside className="qb-aside">
                     <div className="qb-mark"><Shield size={42} strokeWidth={1.4}/></div>
                     <h1>Tu entrenamiento.<br/>Tu evolución.</h1>
@@ -220,7 +235,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                         <aside className={'qb-player' + (showCharacter ? ' qb-show-player' : '')}>
                             <div id="qb-character-sheet">
                                 <div className="qb-player-desktop"><span className="qb-kicker">Mi personaje</span><h2>{profile?.alias}</h2>{title && <strong className="qh-title">{title}</strong>}</div>
-                                {appearance && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
+                                {appearance && !gymVisible && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
                                     fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
                                 {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
                                 <div className="qb-character-actions">
@@ -238,9 +253,9 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                             </nav>
                             <ProgressHud progress={progress} notice={xpNotice}/>
                             {journal.error && <div role="alert" className="qb-alert">No pudimos sincronizar el panel. <button type="button" onClick={() => void journal.refresh()}>Actualizar</button></div>}
-                            <WorkoutBar visible={activeTab === 'today' || activeTab === 'training'} onLocate={() => switchTab('today')}/>
+                            <WorkoutBar onGym={openGym} visible={!gymVisible && (activeTab === 'today' || activeTab === 'training')} onLocate={() => switchTab('today')}/>
                             <div hidden={activeTab !== 'today'}><TodayMission unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onAppearance={setAppearance} revision={missionRevision} onCodes={setDailyCodes} onPlan={() => switchTab('training')} /></div>
-                            <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training celebrate={celebrate} goal={profile?.goal ?? 'fuerza'} mode={activeTab === 'today' ? 'today' : 'training'} visible={activeTab === 'today' || activeTab === 'training'} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
+                            <div hidden={activeTab !== 'today' && activeTab !== 'training'}><Training celebrate={celebrate} goal={profile?.goal ?? 'fuerza'} mode={activeTab === 'today' ? 'today' : 'training'} visible={!gymVisible && (activeTab === 'today' || activeTab === 'training')} unit={profile?.unit ?? 'kg'} onProgress={updateProgress} onRoutineSaved={refreshMissions} dailyCodes={dailyCodes}/></div>
                             {activeTab === 'today' && journal.report && <button className="qh-shortcut" type="button" onClick={() => { setPage('Retos'); switchTab('progress'); }}>
                                 <Trophy size={18}/><span>{questCount ? 'Recompensas disponibles · ' + questCount : 'Retos y jefe semanal'}</span>
                                 <strong>{journal.report.adventure.coins} monedas</strong><ArrowRight size={16}/>
@@ -250,8 +265,10 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                     </>}
                 </section>
             </main>
+            {gymVisible && <Journal.Provider value={journal}><GymMode unit={profile?.unit ?? 'kg'} progress={progress} notice={xpNotice}
+                onProgress={updateProgress} onAppearance={setAppearance} celebrate={celebrate} onExit={closeGym}/></Journal.Provider>}
             {playing && detail && <MedalDetail key={detail.code} medal={detail} close={() => setSelectedMedal(null)}/>}
-            {playing && journal.report && <MedalCelebration medals={journal.report.medals}
+            {playing && journal.report && <MedalCelebration paused={gymVisible} medals={journal.report.medals}
                 delay={xpNotice?.effect === 'welcome' ? 3600 : xpNotice?.levelUp || xpNotice?.effect === 'aurora' ? 2350 : 1250}/>}
         </div>
     );

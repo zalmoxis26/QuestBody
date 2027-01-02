@@ -432,6 +432,8 @@ Quedan pendientes las recomendaciones automáticas por equipo, la comparación h
 - [x] Bienvenida única de 20 monedas y título Pionero. Marco Aurora al guardar el primer ejercicio. Felicitaciones, efectos de sonido y animaciones con opción de silencio y movimiento reducido.
 - [x] 78 medallas en 10 colecciones con siete rangos por medalla, búsqueda, filtros y metas visibles. Celebración en grande con sonido por material, animación del ascenso y acceso desde cada aviso. El historial cuenta y las correcciones actualizan el rango sin repetir la celebración.
 
+- [x] Modo gimnasio compacto sin renderizado 3D, selector de rutina, última visita completa por ejercicio, copia de series con conversión de unidades, registro rápido, descanso y resumen de sesión. Correcciones y reintentos idempotentes conservan la integridad de los registros. Las medallas se celebran al salir del modo.
+
 ### Fase 4 — piloto móvil
 
 Evaluar notificaciones push opcionales con la aplicación cerrada. Revisar carga 3D en Android y iOS, guardado tras interrupciones, doble toque, separación de cuentas y modo sin 3D.

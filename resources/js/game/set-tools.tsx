@@ -51,7 +51,7 @@ export function PreviousEntry({ code, unit, onUse, disabled }: {
 }
 
 export function EditEntry({ entry, session, name, saved, disabled }: {
-    entry: MissionSet | ActivityRecord; session?: number; name: string;
+    entry: Pick<MissionSet | ActivityRecord, 'id' | 'unit' | 'reps' | 'load' | 'minutes' | 'kind' | 'rir' | 'rpe'>; session?: number; name: string;
     saved: (change: ProgressChange) => void; disabled: boolean;
 }) {
     const modal = useRef<HTMLDialogElement>(null);

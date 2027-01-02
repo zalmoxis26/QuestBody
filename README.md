@@ -4,6 +4,10 @@ Entrenamiento RPG: convierte tus registros de actividad física en el progreso d
 
 QuestBody conecta el calendario semanal con las misiones diarias. Incluye avatar 3D con respaldo 2D, registro de fuerza y actividades por tiempo, inventario, estadísticas, medallas e historial. Ver [PLAN.md](PLAN.md).
 
+## Modo gimnasio
+
+Desde Entrenar, abre **Modo gimnasio** para consultar los ejercicios de hoy y registrar series con una interfaz compacta, sin el avatar 3D. Antes de empezar se muestra la última visita completa de cada ejercicio (incluidas las series extra y de misión, con sus unidades originales); los registros sin sesión se agrupan por día. Puedes copiar cualquier serie, editar peso y repeticiones, o registrar minutos. Se proponen valores anteriores, nunca un aumento de carga automático. El descanso configurable, los registros, XP y recompensas son los mismos del resto del juego. Salir de la vista no termina la sesión; usa Finalizar para ver su resumen y luego celebrar las medallas.
+
 ## Stack
 
 - PHP 8.4+, Composer 2 y Laravel 13.

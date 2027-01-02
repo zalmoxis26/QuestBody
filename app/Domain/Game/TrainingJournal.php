@@ -13,7 +13,7 @@ final class TrainingJournal
         'mobility' => 0, 'records' => 0, 'muscles' => [], 'exercises' => [],
     ];
 
-    private static function entries(Player $player)
+    private static function entries(Player $player, ?int $exerciseId = null, bool $latestFirst = false)
     {
         $fields = 'e.code, e.name, e.category, e.muscle_group, e.equipment, e.owner_id, s.rpe, s.rir, s.id, s.reps, s.load, s.unit,
             s.minutes, s.kind, s.training_run_id, s.recorded_at';
@@ -23,12 +23,71 @@ final class TrainingJournal
             ->join('exercises as e', 'e.id', '=', 'm.exercise_id')
             ->leftJoin('xp_transactions as x', 'x.player_mission_id', '=', 'm.id')
             ->where('m.player_id', $player->id)
-            ->selectRaw($fields.', m.local_date, m.id as mission, x.xp_delta as award');
+            ->selectRaw($fields.', m.local_date, m.id as mission, x.xp_delta as award, w.id as session_id');
         $extras = DB::table('player_activities as s')->join('exercises as e', 'e.id', '=', 's.exercise_id')
             ->where('s.player_id', $player->id)->whereNull('s.deleted_at')
-            ->selectRaw($fields.', s.local_date, NULL as mission, NULL as award');
+            ->selectRaw($fields.', s.local_date, NULL as mission, NULL as award, NULL as session_id');
 
-        return $sets->unionAll($extras)->orderBy('recorded_at')->orderBy('id')->orderBy('mission')->cursor();
+        if ($exerciseId !== null) {
+            $sets->where('e.id', $exerciseId);
+            $extras->where('e.id', $exerciseId);
+        }
+        $direction = $latestFirst ? 'desc' : 'asc';
+
+        return $sets->unionAll($extras)->orderBy('recorded_at', $direction)
+            ->orderBy('id', $direction)->orderBy('mission', $direction)->cursor();
+    }
+
+    /** Keep the latest earlier visit intact, including every set and its original unit. */
+    public static function exerciseHistory(Player $player, int $exerciseId, CarbonImmutable $now): array
+    {
+        $date = $now->setTimezone($player->timezone)->toDateString();
+        $active = LogEntry::activeRun($player);
+        $previous = null;
+        $lastGroup = null;
+        $today = $current = [];
+        foreach (self::entries($player, $exerciseId, true) as $row) {
+            $run = $row->training_run_id === null ? null : (int) $row->training_run_id;
+            $isCurrent = $active !== null && $run === $active;
+            $entry = [
+                'id' => (int) $row->id,
+                'source' => $row->mission === null ? 'extra' : 'mission',
+                'session_id' => $row->session_id === null ? null : (int) $row->session_id,
+                'date' => $row->local_date,
+                'load' => $row->load === null ? null : (float) $row->load,
+                'reps' => $row->reps === null ? null : (int) $row->reps,
+                'unit' => $row->unit,
+                'minutes' => (int) $row->minutes,
+                'kind' => $row->kind,
+                'rpe' => $row->rpe === null ? null : (int) $row->rpe,
+                'rir' => $row->rir === null ? null : (int) $row->rir,
+            ];
+            if ($row->local_date === $date) {
+                $today[] = $entry;
+            }
+            if ($isCurrent) {
+                $current[] = $entry;
+
+                continue;
+            }
+            // Older unlinked records are grouped by local day; a run can span midnight.
+            $group = $run === null ? 'date:'.$row->local_date : 'run:'.$run;
+            if ($previous === null) {
+                $lastGroup = $group;
+                $previous = ['date' => $row->local_date, 'run_id' => $run, 'entries' => []];
+            }
+            if ($group === $lastGroup) {
+                $previous['entries'][] = $entry;
+            }
+        }
+        if ($previous !== null) {
+            $previous['entries'] = array_reverse($previous['entries']);
+        }
+
+        return [
+            'local_date' => $date, 'run_id' => $active,
+            'previous' => $previous, 'today' => array_reverse($today), 'current' => array_reverse($current),
+        ];
     }
 
     public static function report(Player $player, CarbonImmutable $now): array

@@ -9,11 +9,11 @@ export type Day = {
     date: string; sets: number; minutes: number; volume: number; xp: number; missions: number;
     records: number; exercises: string[]; muscles: Record<string, number>;
 };
-type Run = Day & { id: number; started_at: string; ended_at: string | null; seconds: number;
+export type Run = Day & { id: number; started_at: string; ended_at: string | null; seconds: number;
     focus_code: string | null; focus_name: string | null; focus_source: 'mission' | 'extra' | null;
     rest_target: number; rest_seconds: number; rest_until: string | null;
 };
-type Control = { action: 'focus'; code: string; source: 'mission' | 'extra' }
+export type Control = { action: 'focus'; code: string; source: 'mission' | 'extra' }
     | { action: 'target'; seconds: number } | { action: 'rest' | 'stop' | 'extend' };
 type Locate = { code: string; source: 'mission' | 'extra'; token: number };
 export type Previous = { name: string; date: string; load: number; reps: number; unit: Unit | null; minutes: number };
@@ -63,6 +63,7 @@ export function useJournalState(enabled: boolean, revision: number) {
     const [controlError, setControlError] = useState('');
     const [locate, setLocate] = useState<Locate | null>(null);
     const controlling = useRef(false);
+    const soundedRest = useRef<string | null>(null);
     const locateToken = useRef(0);
     const request = useRef(0);
     const refresh = useCallback(async () => {
@@ -96,15 +97,16 @@ export function useJournalState(enabled: boolean, revision: number) {
     }, [report, enabled, refresh, synced]);
     const active = report?.runs.find(run => !run.ended_at);
     async function control(input: Control) {
-        if (!active || controlling.current) return;
+        if (!active || controlling.current) return false;
         controlling.current = true;
         setControlBusy(true); setControlError('');
         try {
             await gameRequest('/juego/entrenamientos/' + active.id + '/control', 'PUT', input);
-            await refresh();
+            return !!await refresh();
         } catch {
             setControlError('No se confirmó el cambio del entrenamiento. Actualiza y vuelve a intentar.');
             await refresh();
+            return false;
         } finally { controlling.current = false; setControlBusy(false); }
     }
     function selectExercise(code: string, source: 'mission' | 'extra') {
@@ -119,6 +121,16 @@ export function useJournalState(enabled: boolean, revision: number) {
     // Use the server clock so reloading or changing devices preserves the remaining time.
     const until = active?.rest_until && report
         ? Date.parse(active.rest_until) - Date.parse(report.server_time) + synced : 0;
+    // One cue for both the standard view and the focused gym, even when changing views.
+    const restKey = active?.rest_until ?? null;
+    useEffect(() => {
+        if (!enabled || !until || !restKey || soundedRest.current === restKey) return;
+        const timer = window.setTimeout(() => {
+            soundedRest.current = restKey;
+            playGameSound('rest');
+        }, Math.max(0, until - Date.now()));
+        return () => window.clearTimeout(timer);
+    }, [enabled, until, restKey]);
     const updateAdventure = (adventure: Adventure) => {
         setReport(current => current && { ...current, adventure });
     };
@@ -142,14 +154,12 @@ export function RunSummary({ run }: { run: Run }) {
     </div>;
 }
 
-export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: () => void }) {
+export function WorkoutBar({ visible, onLocate, onGym }: { visible: boolean; onLocate: () => void; onGym: () => void }) {
     const { report, active, refresh, synced, until, control, controlBusy, controlError, locateExercise } = useJournal();
     const [now, setNow] = useState(Date.now);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [summary, setSummary] = useState<Run | null>(null);
-    const sounded = useRef(0);
-    const startId = useRef('');
     const modal = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         if (!active) return;
@@ -158,16 +168,6 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
         const timer = window.setInterval(tick, 500);
         return () => clearInterval(timer);
     }, [active]);
-    useEffect(() => {
-        if (!until) return;
-        if (sounded.current === until) return;
-        const timer = window.setTimeout(() => {
-            sounded.current = until;
-            playGameSound('rest');
-            setNow(Date.now());
-        }, Math.max(0, until - Date.now()));
-        return () => window.clearTimeout(timer);
-    }, [until]);
     useEffect(() => {
         if (summary) modal.current?.showModal();
     }, [summary]);
@@ -178,19 +178,12 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
         setError('');
         playGameSound('select');
         try {
-            if (active) {
-                await gameRequest('/juego/entrenamientos/' + active.id + '/fin', 'POST');
-            } else {
-                startId.current ||= crypto.randomUUID();
-                await gameRequest('/juego/entrenamientos', 'POST', { request_id: startId.current });
-                startId.current = '';
-            }
+            if (!active) return;
+            await gameRequest('/juego/entrenamientos/' + active.id + '/fin', 'POST');
             const result = await refresh();
-            if (active) {
-                const completed = result?.runs.find(run => run.id === active.id);
-                if (completed) setSummary(completed);
-            }
-            playGameSound(active ? 'finish' : 'start');
+            const completed = result?.runs.find(run => run.id === active.id);
+            if (completed) setSummary(completed);
+            playGameSound('finish');
         } catch {
             setError('No se confirmó el cambio. Actualiza para comprobar la sesión.');
             await refresh();
@@ -210,11 +203,11 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
             <div className="qh-row">
                 <span className="qh-ico"><Timer size={20}/></span>
                 <div className="qh-main">
-                    <strong>{active ? clock(active.seconds + Math.max(0, now - synced) / 1000) : 'Entrenamiento'}</strong>
-                    <small>{active ? active.sets + ' series · ' + amount(active.volume) + ' kg · ' + active.minutes + ' min' : 'Cronómetro y descansos'}</small>
+                    <strong>{active ? clock(active.seconds + Math.max(0, now - synced) / 1000) : 'Modo gimnasio'}</strong>
+                    <small>{active ? active.sets + ' series · ' + amount(active.volume) + ' kg · ' + active.minutes + ' min' : 'Series, historial y descansos'}</small>
                 </div>
-                <button type="button" className="qh-btn" disabled={busy || controlBusy} onClick={toggle}>
-                    {active ? <><Check size={15}/> Finalizar</> : <><Play size={14} fill="currentColor"/> Iniciar</>}
+                <button type="button" className="qh-btn" disabled={busy || controlBusy} aria-label={active ? 'Continuar en modo gimnasio' : 'Abrir modo gimnasio'} onClick={onGym}>
+                    <Play size={14} fill="currentColor"/> {active ? 'Continuar' : 'Abrir'}
                 </button>
             </div>
             {active && <div className="qh-session-controls">
@@ -234,6 +227,7 @@ export function WorkoutBar({ visible, onLocate }: { visible: boolean; onLocate: 
                         <button type="button" className="qh-btn" disabled={controlBusy || busy} onClick={() => act({ action: 'stop' })}>Continuar</button></>
                         : <button type="button" className="qh-btn" disabled={controlBusy || busy} onClick={() => act({ action: 'rest' })}><Timer size={17}/> Descansar</button>}
                 </div>
+                <button type="button" className="qh-btn" disabled={busy || controlBusy} onClick={toggle}><Check size={15}/> Finalizar sesión</button>
             </div>}
             {(error || controlError) && <p role="alert" className="qb-alert">{error || controlError}</p>}
         </section>}

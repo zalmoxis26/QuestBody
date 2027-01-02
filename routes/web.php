@@ -18,6 +18,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/juego/entrenamientos', [JournalController::class, 'start'])->name('game.run.start');
     Route::put('/juego/entrenamientos/{run}/control', [JournalController::class, 'controls'])->whereNumber('run')->name('game.run.control');
     Route::post('/juego/entrenamientos/{run}/fin', [JournalController::class, 'finish'])->whereNumber('run')->name('game.run.finish');
+    Route::get('/juego/gimnasio/ejercicios/{code}/historial', [TrainingController::class, 'exerciseHistory'])->name('game.gym.history');
     Route::post('/juego/ejercicios', [TrainingController::class, 'createExercise'])->name('game.training.create');
     Route::put('/juego/actividades/{activity}', [TrainingController::class, 'editActivity'])->whereNumber('activity')->name('game.training.edit');
     Route::put('/juego/sesiones/{session}/series/{set}', [MissionController::class, 'editSet'])->whereNumber(['session', 'set'])->name('game.session.edit');

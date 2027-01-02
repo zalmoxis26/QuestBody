@@ -113,6 +113,7 @@ class MissionController extends Controller
         $data = LogEntry::validate($request, [
             'request_id' => ['required', 'uuid'],
             'position' => ['required', 'integer', 'min:1', 'max:65535'],
+            'training_run_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         return DB::transaction(function () use ($request, $session, $data): JsonResponse {
@@ -129,6 +130,7 @@ class MissionController extends Controller
                 ->where('request_id', $data['request_id'])->exists(), 409, 'Esta serie fue eliminada.');
             $existing = $workout->sets()->where('request_id', $data['request_id'])->first();
             if ($existing) {
+                abort_if(isset($data['training_run_id']) && (int) $existing->training_run_id !== (int) $data['training_run_id'], 409);
                 abort_unless(
                     $existing->only(array_keys($values)) === $values,
                     409, 'El intento contiene valores distintos.'
@@ -149,12 +151,14 @@ class MissionController extends Controller
                 return response()->json(['message' => 'La misión ya no está disponible.'], 409);
             }
 
+            $runId = LogEntry::activeRun($player);
+            abort_if(isset($data['training_run_id']) && $runId !== (int) $data['training_run_id'], 409, 'La sesión de entrenamiento cambió.');
             $position = $workout->sets()->count() + 1;
             abort_unless($position === $values['position'] && ($timed || $position <= $mission->target_sets), 409, 'La posición ya no está disponible.');
             $set = $workout->sets()->create($values + [
                 'request_id' => $data['request_id'],
                 'recorded_at' => $now,
-                'training_run_id' => LogEntry::activeRun($player),
+                'training_run_id' => $runId,
             ]);
 
             WorkoutControl::recorded($player, $mission->exercise, 'mission', $values['kind'], $now);

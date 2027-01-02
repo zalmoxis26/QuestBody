@@ -8,6 +8,7 @@ use App\Domain\Game\LocalDay;
 use App\Domain\Game\LogEntry;
 use Illuminate\Support\Str;
 use App\Domain\Game\TrainingProgress;
+use App\Domain\Game\TrainingJournal;
 use App\Domain\Game\WorkoutControl;
 use App\Http\Controllers\Controller;
 use App\Models\Exercise;
@@ -63,6 +64,16 @@ class TrainingController extends Controller
             'activities' => $history,
             'today' => $today,
         ]);
+    }
+
+    public function exerciseHistory(Request $request, string $code): JsonResponse
+    {
+        $player = $this->player($request);
+        $exercise = Exercise::visibleTo($player)->where('code', $code)->first();
+        abort_unless($exercise && $exercise->code === $code, 404);
+
+        return response()->json(['exercise_code' => $exercise->code] + TrainingJournal::exerciseHistory($player, $exercise->id, CarbonImmutable::now('UTC')))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function createExercise(Request $request): JsonResponse
@@ -175,6 +186,7 @@ class TrainingController extends Controller
         $data = LogEntry::validate($request, [
             'request_id' => ['required', 'uuid'],
             'exercise_code' => ['required', 'string', 'max:100'],
+            'training_run_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         return DB::transaction(function () use ($request, $data): JsonResponse {
@@ -186,6 +198,7 @@ class TrainingController extends Controller
                 ->where('request_id', $data['request_id'])->first();
             if ($existing) {
                 abort_unless(! $existing->deleted_at && (int) $existing->exercise_id === (int) $exercise->id, 409);
+                abort_if(isset($data['training_run_id']) && (int) $existing->training_run_id !== (int) $data['training_run_id'], 409);
                 foreach ($values as $field => $value) {
                     abort_if(($existing->$field === null) !== ($value === null) || $existing->$field != $value, 409);
                 }
@@ -194,6 +207,8 @@ class TrainingController extends Controller
             }
             $now = CarbonImmutable::now('UTC');
             $date = $now->setTimezone($player->timezone)->toDateString();
+            $runId = LogEntry::activeRun($player);
+            abort_if(isset($data['training_run_id']) && $runId !== (int) $data['training_run_id'], 409, 'La sesión de entrenamiento cambió.');
             DB::table('player_activities')->insert([
                 'player_id' => $player->id,
                 'exercise_id' => $exercise->id,
@@ -201,7 +216,7 @@ class TrainingController extends Controller
                 'local_date' => $date,
                 'category' => $exercise->category,
                 ...$values,
-                'training_run_id' => LogEntry::activeRun($player),
+                'training_run_id' => $runId,
                 'recorded_at' => $now,
             ]);
             WorkoutControl::recorded($player, $exercise, 'extra', $values['kind'], $now);

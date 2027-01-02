@@ -47,7 +47,9 @@ final class LogEntry
 
     public static function activeRun(Player $player): ?int
     {
-        return DB::table('training_runs')->where('player_id', $player->id)->whereNull('ended_at')->value('id');
+        $id = DB::table('training_runs')->where('player_id', $player->id)->whereNull('ended_at')->value('id');
+
+        return $id === null ? null : (int) $id;
     }
 
     public static function activeDays(array $week): array
