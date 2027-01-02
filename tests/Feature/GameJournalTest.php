@@ -280,7 +280,7 @@ class GameJournalTest extends TestCase
             $this->postJson($series, $last)->assertCreated()->assertJsonPath('xp_delta', $position === $mission['target_sets'] ? 60 : 0);
         }
         $total = $mission['target_sets'] + 1;
-        $this->getJson($url)->assertOk()->assertJsonPath('previous', null)->assertJsonCount($total, 'current');
+        $this->getJson($url)->assertOk()->assertJsonPath('previous', null)->assertJsonCount($total, 'current')->assertJsonCount($total, 'today');
         $this->postJson("/juego/entrenamientos/$run/fin")->assertOk();
         $this->postJson('/juego/actividades', $extra)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('xp_delta', 0);
         $this->postJson($series, $last)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('xp_delta', 0);

@@ -23,10 +23,10 @@ final class TrainingJournal
             ->join('exercises as e', 'e.id', '=', 'm.exercise_id')
             ->leftJoin('xp_transactions as x', 'x.player_mission_id', '=', 'm.id')
             ->where('m.player_id', $player->id)
-            ->selectRaw($fields.', m.local_date, m.id as mission, x.xp_delta as award, w.id as session_id');
+            ->selectRaw($fields.', DATE(m.local_date) as local_date, m.id as mission, x.xp_delta as award, w.id as session_id');
         $extras = DB::table('player_activities as s')->join('exercises as e', 'e.id', '=', 's.exercise_id')
             ->where('s.player_id', $player->id)->whereNull('s.deleted_at')
-            ->selectRaw($fields.', s.local_date, NULL as mission, NULL as award, NULL as session_id');
+            ->selectRaw($fields.', DATE(s.local_date) as local_date, NULL as mission, NULL as award, NULL as session_id');
 
         if ($exerciseId !== null) {
             $sets->where('e.id', $exerciseId);
