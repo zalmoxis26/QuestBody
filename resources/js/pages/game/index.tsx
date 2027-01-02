@@ -8,6 +8,8 @@ import TodayMission from '@/game/today-mission';
 import PlayerCollection, { type Page } from '@/game/player-collection';
 import { Journal, useJournalState, WorkoutBar } from '@/game/journal';
 import Training from '@/game/training';
+import { FramePortrait, frameStyle } from '@/game/frame-art';
+import type { InventoryTab } from '@/game/wardrobe';
 import GymMode from '@/game/gym-mode';
 import NotificationBell, { type Notice } from '@/game/notification-bell';
 import ProgressHud, { type Celebrate, type XpNotice } from '@/game/progress-hud';
@@ -22,6 +24,7 @@ import '../../../css/training-hub.css';
 import '../../../css/notifications.css';
 import '../../../css/medals.css';
 import '../../../css/gym-mode.css';
+import '../../../css/wardrobe.css';
 
 const goals = [
     { key: 'fuerza', label: 'Fuerza', detail: 'Entrenamiento con pesas', icon: Dumbbell },
@@ -39,7 +42,7 @@ type Props = { step: GameStep; profile: PlayerProfile | null; avatar: AvatarAppe
 export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const [gym, setGym] = useState(false);
     const [selectedMedal, setSelectedMedal] = useState<string | null>(null);
-    const [shop, setShop] = useState(false);
+    const [shop, setShop] = useState<InventoryTab>('Rangos');
     const [page, setPage] = useState<Page>('Medallas');
     const [activeTab, setActiveTab] = useState<'today' | 'training' | 'inventory' | 'progress'>('today');
     const [celebration, setCelebration] = useState(0);
@@ -72,11 +75,12 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
         setProgress(next);
         if (!action && !delta) return;
         const levelUp = delta > 0 && previous !== null && next.level > previous.level;
+        const promoted = delta > 0 && previous && previous.rank !== next.rank;
         const label = action === 'edit' || action === 'remove' || delta < 0 ? 'Registro corregido'
             : action === 'mission' ? '¡Misión completada!' : action === 'set' ? '¡Buen avance!' : '¡Actividad registrada!';
         const from = previous ? previous.level_xp / previous.next_level_cost * 100 : 0;
-        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, unlocks, from, effect: action === 'mission' ? 'mission' : undefined });
-        playGameSound(levelUp ? 'level' : action === 'remove' || delta < 0 ? 'remove'
+        setXpNotice({ id: ++noticeCounter.current, delta, levelUp, label, promotion: promoted ? next.rank : undefined, unlocks, from, effect: action === 'mission' ? 'mission' : undefined });
+        playGameSound(levelUp ? 'level' : promoted ? 'promote' : action === 'remove' || delta < 0 ? 'remove'
             : unlocks.length ? 'medal' : action === 'mission' ? 'mission' : action === 'set' ? 'set' : 'xp');
         if (levelUp || action === 'mission') setCelebration(Date.now());
         setCollectionVersion((value) => value + 1);
@@ -153,7 +157,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
             switchTab('today');
             if (item.exercise) journal.goToMission(item.exercise);
         } else if (item.target === 'gifts') {
-            setShop(true);
+            setShop(item.kind === 'welcome' ? 'Títulos' : 'Marcos');
             switchTab('inventory');
             playGameSound(item.kind === 'welcome' ? 'welcome' : 'aurora');
         } else {
@@ -168,7 +172,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
     const title = equipped?.find(item => item.slot === 'title')?.name;
 
     return (
-        <div data-frame={frame} className={playing ? 'qb-shell qb-playing' : 'qb-shell'}>
+        <div style={frameStyle(frame)} data-frame={frame} className={playing ? 'qb-shell qb-playing' : 'qb-shell'}>
             <Head title={editing ? 'Tu perfil' : showAvatar ? 'Tu avatar' : 'Tu partida'} />
             <header className="qb-header" hidden={gymVisible}>
                 <Link href="/" className="qb-brand"><span className="qb-logo"><Dumbbell size={22}/></span><span>Quest<span className="qb-accent">Body</span></span></Link>
@@ -178,7 +182,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                     <button type="button" className="qb-profile-trigger" aria-label={showCharacter ? 'Ocultar mi avatar' : 'Mi avatar'}
                         aria-expanded={showCharacter} aria-controls="qb-character-sheet"
                         onClick={() => { playGameSound(showCharacter ? 'close' : 'open'); setShowCharacter(!showCharacter); }}>
-                        {appearance && <span className="qb-headshot" aria-hidden="true"><AvatarPortrait catalog={avatarCatalog} selection={appearance}/></span>}
+                        {appearance && <FramePortrait code={frame}><AvatarPortrait catalog={avatarCatalog} selection={appearance}/></FramePortrait>}
                         <span>{showCharacter ? 'Ocultar' : 'Mi avatar'}</span><ChevronDown size={17}/>
                     </button>
                 )}
@@ -235,7 +239,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                         <aside className={'qb-player' + (showCharacter ? ' qb-show-player' : '')}>
                             <div id="qb-character-sheet">
                                 <div className="qb-player-desktop"><span className="qb-kicker">Mi personaje</span><h2>{profile?.alias}</h2>{title && <strong className="qh-title">{title}</strong>}</div>
-                                {appearance && !gymVisible && <AvatarViewer catalog={avatarCatalog} selection={appearance} celebration={celebration}
+                                {appearance && !gymVisible && <AvatarViewer frame={frame} catalog={avatarCatalog} selection={appearance} celebration={celebration}
                                     fallback={<AvatarPortrait catalog={avatarCatalog} selection={appearance}/>}/>}
                                 {appearance?.wrist_item_code === 'violet_wraps' && <p className="qb-equipped-label"><Check size={15}/> Vendas violetas equipadas</p>}
                                 <div className="qb-character-actions">
@@ -260,7 +264,7 @@ export default function Game({ step, profile, avatar, avatarCatalog }: Props) {
                                 <Trophy size={18}/><span>{questCount ? 'Recompensas disponibles · ' + questCount : 'Retos y jefe semanal'}</span>
                                 <strong>{journal.report.adventure.coins} monedas</strong><ArrowRight size={16}/>
                             </button>}
-                            <PlayerCollection inspectMedal={inspectMedal} shop={shop} setShop={setShop} page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
+                            <PlayerCollection portrait={appearance && <AvatarPortrait catalog={avatarCatalog} selection={appearance}/>} alias={form.alias} inspectMedal={inspectMedal} shop={shop} setShop={setShop} page={page} setPage={setPage} view={activeTab === 'training' ? 'today' : activeTab} revision={collectionVersion} onAppearance={setAppearance} onProgress={updateFromHistory}/>
                         </div></Journal.Provider>
                     </>}
                 </section>

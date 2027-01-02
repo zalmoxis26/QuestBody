@@ -25,9 +25,14 @@ export type Quest = {
 };
 export type Cosmetic = {
     code: string; name: string; slot: 'frame' | 'title'; rarity: string; price: number;
-    level: number; purchased: boolean; available: boolean; equipped: boolean;
+    requiredXp: number | null; requirement: string | null; level: number; purchased: boolean; available: boolean; equipped: boolean;
+};
+export type RankRow = {
+    code: string; name: string; label: string; rarity: string; level: number; grade: number;
+    frame: string; reward: string; goals: number[];
 };
 export type Adventure = {
+    path: { rows: RankRow[]; current: number; label: string; xp: number; next: string | null; target: number | null };
     quests: Quest[]; items: Cosmetic[]; coins: number; shortfall: number; streak: number;
     welcomed: boolean; level: number; rank: string;
     chests: number; secrets: MilestoneBadge[];

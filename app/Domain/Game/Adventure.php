@@ -40,18 +40,39 @@ final class Adventure
 
     // Items affect only the profile, never XP or training targets.
     private const SHOP = [
-        ['rookie', 'Aprendiz', 'title', 'Común', 0, 1],
-        ['athlete', 'Atleta', 'title', 'Común', 0, 3],
-        ['veteran', 'Veterano', 'title', 'Raro', 0, 5],
-        ['champion', 'Campeón', 'title', 'Raro', 0, 10],
-        ['elite', 'Élite', 'title', 'Épico', 0, 25],
-        ['legend', 'Leyenda', 'title', 'Legendario', 0, 50],
         ['mint', 'Pulso menta', 'frame', 'Común', 6, 1],
         ['nova', 'Nebulosa', 'frame', 'Raro', 20, 1],
         ['ember', 'Fuego astral', 'frame', 'Épico', 45, 1],
         ['sun', 'Corona solar', 'frame', 'Legendario', 100, 1],
         ['wanderer', 'Explorador', 'title', 'Raro', 12, 1],
         ['forge', 'Alma de acero', 'title', 'Épico', 35, 1],
+        ['reef', 'Arrecife', 'frame', 'Común', 8, 1],
+        ['petal', 'Flor de cerezo', 'frame', 'Común', 10, 1],
+        ['pulse', 'Circuito', 'frame', 'Común', 12, 1],
+        ['dune', 'Dunas', 'frame', 'Común', 14, 1],
+        ['tide', 'Marea lunar', 'frame', 'Raro', 22, 1],
+        ['thorn', 'Zarza', 'frame', 'Raro', 24, 1],
+        ['prism', 'Prisma polar', 'frame', 'Raro', 26, 1],
+        ['storm', 'Tormenta', 'frame', 'Raro', 30, 1],
+        ['lotus', 'Loto azul', 'frame', 'Raro', 34, 1],
+        ['obsidian', 'Obsidiana', 'frame', 'Épico', 42, 1],
+        ['venom', 'Colmillos', 'frame', 'Épico', 48, 1],
+        ['phantom', 'Espectro', 'frame', 'Épico', 55, 1],
+        ['dragon', 'Furia de dragón', 'frame', 'Épico', 60, 1],
+        ['comet', 'Cometa', 'frame', 'Épico', 70, 1],
+        ['glacier', 'Glaciar', 'frame', 'Legendario', 85, 1],
+        ['royal', 'Dinastía', 'frame', 'Legendario', 110, 1],
+        ['eclipse', 'Eclipse', 'frame', 'Legendario', 125, 1],
+        ['phoenix', 'Fénix', 'frame', 'Legendario', 145, 1],
+        ['cosmos', 'Cosmos', 'frame', 'Legendario', 175, 1],
+        ['scout', 'Buscador de retos', 'title', 'Común', 8, 1],
+        ['steady', 'Paso firme', 'title', 'Común', 10, 1],
+        ['pilot', 'Piloto estelar', 'title', 'Raro', 18, 1],
+        ['keeper', 'Guardián', 'title', 'Raro', 25, 1],
+        ['titan', 'Titán', 'title', 'Épico', 42, 1],
+        ['alchemist', 'Alquimista', 'title', 'Épico', 55, 1],
+        ['sovereign', 'Soberano solar', 'title', 'Legendario', 95, 1],
+        ['immortal', 'Inmortal', 'title', 'Legendario', 150, 1],
     ];
 
     private static function periods(CarbonImmutable $local): array
@@ -143,18 +164,30 @@ final class Adventure
             }
         }
         $items = [];
-        $catalog = self::SHOP;
+        $path = RankPath::summary($stats['total_xp']);
+        $catalog = [];
+        foreach ($path['rows'] as $rank) {
+            $catalog[] = [$rank['code'], $rank['label'], 'title', $rank['rarity'], 0, $rank['level']];
+        }
+        $catalog = array_merge($catalog, self::SHOP);
+        foreach ($path['rows'] as $rank) {
+            $catalog[] = [$rank['frame'], $rank['reward'], 'frame', $rank['rarity'], 0, 0, $rank['goals'][4], $rank['name'].' V'];
+        }
         if ($claims->has('welcome')) {
             $catalog[] = ['pioneer', 'Pionero', 'title', 'Épico', 0, 0];
         }
         if ($player->first_addition_at !== null) {
             $catalog[] = ['aurora', 'Aurora', 'frame', 'Raro', 0, 0];
         }
-        foreach ($catalog as [$code, $name, $slot, $rarity, $price, $level]) {
+        foreach ($catalog as $entry) {
+            [$code, $name, $slot, $rarity, $price, $level] = $entry;
+            $requiredXp = $entry[6] ?? null;
+            $requirement = $entry[7] ?? null;
             $purchased = $claims->has('buy:'.$code);
-            $available = $price ? ($owned['buy:'.$code] ?? false) : $stats['level'] >= $level;
+            $available = $price ? ($owned['buy:'.$code] ?? false) : ($requiredXp !== null
+                ? $stats['total_xp'] >= $requiredXp : $stats['level'] >= $level);
             $equipped = $available && ($player->game_style[$slot] ?? null) === $code;
-            $items[] = compact('code', 'name', 'slot', 'rarity', 'price', 'level', 'purchased', 'available', 'equipped');
+            $items[] = compact('code', 'name', 'slot', 'rarity', 'price', 'level', 'purchased', 'available', 'equipped', 'requiredXp', 'requirement');
         }
 
         $streak = self::streak($player, $local, $report['days']);
@@ -172,7 +205,7 @@ final class Adventure
             ];
         }
 
-        return compact('quests', 'items', 'streak', 'chests', 'rewards', 'secrets') + [
+        return compact('path', 'quests', 'items', 'streak', 'chests', 'rewards', 'secrets') + [
             'welcomed' => $claims->has('welcome'), 'level' => $stats['level'], 'rank' => $stats['rank'],
             'coins' => max(0, $funds), 'shortfall' => max(0, -$funds),
         ];

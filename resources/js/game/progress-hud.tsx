@@ -6,7 +6,7 @@ import type { PlayerProgress } from './types';
 const effects = { welcome: Gift, aurora: Gem, exercise: Dumbbell, bell: Bell, mission: Trophy };
 export type Celebrate = (effect: Exclude<keyof typeof effects, 'mission'>, label: string, detail: string) => void;
 export type XpNotice = {
-    effect?: keyof typeof effects; detail?: string;
+    promotion?: string; effect?: keyof typeof effects; detail?: string;
     id: number; delta: number; levelUp: boolean; label: string; unlocks: string[]; from: number;
 };
 
@@ -32,11 +32,11 @@ export default function ProgressHud({ progress, notice }: { progress: PlayerProg
     const shown = notice && notice.id !== dismissed ? notice : null;
     useEffect(() => {
         if (!notice) return;
-        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.detail ? 4200 : notice.levelUp || notice.unlocks.length || notice.effect ? 3400 : 1800);
+        const timeout = window.setTimeout(() => setDismissed(notice.id), notice.detail ? 4200 : notice.levelUp || notice.promotion || notice.unlocks.length || notice.effect ? 3400 : 1800);
         return () => window.clearTimeout(timeout);
     }, [notice]);
-    const large = shown && (shown.levelUp || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
-    const Icon = shown?.levelUp ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
+    const large = shown && (shown.levelUp || shown.promotion || shown.unlocks.length > 0 || ['mission', 'welcome', 'aurora'].includes(shown.effect ?? ''));
+    const Icon = shown?.levelUp || shown?.promotion ? ChevronsUp : shown?.effect ? effects[shown.effect] : shown?.unlocks.length ? Award : shown?.delta ? Zap : Check;
     const maxed = progress?.level === 50;
     const percent = progress ? progress.level_xp / progress.next_level_cost * 100 : 0;
     return <div className={'qb-xp-hud' + (shown?.levelUp ? ' qb-xp-levelup' : '')}>
@@ -56,9 +56,10 @@ export default function ProgressHud({ progress, notice }: { progress: PlayerProg
             <Icon size={large ? 27 : 21}/>
             <div>
                 <strong>{shown.levelUp ? '¡Nivel ' + progress?.level + ' alcanzado!' : shown.label}</strong>
+                {shown.promotion && <small>¡Ascenso a {shown.promotion}!</small>}
                 {shown.detail && <small>{shown.detail}</small>}
                 {!!shown.unlocks.length && <small>Medalla · {shown.unlocks[0]}{shown.unlocks.length > 1 ? ' y ' + (shown.unlocks.length - 1) + ' más' : ''}</small>}
-                {shown.levelUp && <small>{progress?.rank} · {shown.label}</small>}
+                {shown.levelUp && !shown.promotion && <small>{progress?.rank} · {shown.label}</small>}
             </div>
             {shown.delta !== 0 && <b>{shown.delta > 0 ? '+' : ''}{shown.delta} XP</b>}
         </div>}

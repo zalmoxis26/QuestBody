@@ -13,6 +13,7 @@ import { playGameSound, playMedalSound } from './game-sound';
 import type { EvolvingMedal } from './types';
 
 const symbols: Record<string, LucideIcon> = {
+    rank_rookie: Sparkles, rank_athlete: Flame, rank_veteran: Shield, rank_champion: Swords, rank_elite: Gem, rank_legend: Crown,
     repetitions: Repeat2, volume: Weight, power: Hammer, iron_days: ShieldCheck, extras: ListPlus,
     finished: FlagTriangleRight, warmup: Sun, supersets: Layers3, drop: ArrowDownToLine, rpe: Gauge, rir: CircleDashed,
     records: TrendingUp, record_days: ChartNoAxesCombined, timed: Timer, timed_entries: TimerReset,

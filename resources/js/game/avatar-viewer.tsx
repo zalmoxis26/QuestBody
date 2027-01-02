@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
+import { FrameCorners } from './frame-art';
 import { Box, Image, RotateCcw } from 'lucide-react';
 import type { AvatarAppearance, AvatarCatalog } from './types';
 
@@ -26,9 +27,10 @@ type Props = {
     selection: AvatarAppearance;
     fallback: ReactNode;
     celebration?: number;
+    frame?: string;
 };
 
-export default function AvatarViewer({ catalog, selection, fallback, celebration = 0 }: Props) {
+export default function AvatarViewer({ catalog, selection, fallback, frame, celebration = 0 }: Props) {
     const [enabled, setEnabled] = useState(true);
     const [ready, setReady] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -63,6 +65,7 @@ export default function AvatarViewer({ catalog, selection, fallback, celebration
                         </SceneBoundary>
                     </div>
                 )}
+                {frame && <FrameCorners code={frame}/>}
                 {ready && enabled && !failed && <span className="qb-viewer-hint">Desliza para girar</span>}
             </div>
             <div className="qb-viewer-controls">

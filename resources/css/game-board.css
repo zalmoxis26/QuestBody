@@ -269,11 +269,9 @@
     .qb-playing .qb-header .qb-text-button { width: 36px; height: 39px; justify-content: center; }
     .qb-playing .qb-header .qb-text-button span { display: none; }
     .qb-player:not(.qb-show-player) { display: none; }
-    .qb-profile-trigger span:not(.qb-headshot) { color: #c3b7df; margin-left: auto; white-space: nowrap; font-size: 12px; }
+    .qb-profile-trigger > span:not(.qr-portrait) { color: #c3b7df; margin-left: auto; white-space: nowrap; font-size: 12px; }
     .qb-profile-trigger > svg { color: #b39ddd; flex: none; transition: transform .2s; }
     .qb-profile-trigger[aria-expanded=true] > svg { transform: rotate(180deg); }
-    .qb-headshot { position:relative; flex:none; border: 1px solid #716193; border-radius: 50%; overflow: hidden; width: 39px; height: 39px; background: #41315d; }
-    .qb-headshot .qb-character-stage { position: absolute; inset: -2px auto auto 50%; margin: 0; height: 260px; width: 166px; transform: translateX(-50%) scale(.41); transform-origin: top; border: none; background: transparent; }
     .qb-player-desktop { text-align: center; padding-top: 10px; }
     .qb-show-player #qb-character-sheet { animation: qb-enter .22s ease; margin-bottom: 10px; }
     .qb-player .qb-avatar-viewer, .qb-player .qb-character-actions { margin: 10px 0; }

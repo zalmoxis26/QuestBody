@@ -82,7 +82,7 @@ body:has(.qn-tray[open]) { overflow:hidden; }
         padding:18px 15px max(20px,env(safe-area-inset-bottom)); max-height:90dvh;
     }
     .qn-tray[open] { gap:12px; }
-    .qb-profile-trigger span:not(.qb-headshot) { display:none; }
+    .qb-profile-trigger > span:not(.qr-portrait) { display:none; }
 }
 @media(max-width:360px) {
     .qb-playing .qb-brand { font-size:17px; }

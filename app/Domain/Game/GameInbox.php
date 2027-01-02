@@ -66,6 +66,12 @@ final class GameInbox
             $title = $medal['previous'] ? '¡Medalla mejorada!' : '¡Nueva medalla!';
             $add($id, 'medal', $title, $medal['name'].' · '.$medal['rank'], 'medals');
         }
+        foreach ($adventure['path']['rows'] as $row) {
+            if ($row['grade'] === 5) {
+                $add('frame:'.$row['code'], 'frame', 'Marco desbloqueado · '.$row['reward'],
+                    'Llegaste a '.$row['label'].'. Puedes equiparlo en Inventario.', 'gifts');
+            }
+        }
         if ($player->first_addition_at) {
             $add('aurora', 'frame', '¡Desbloqueaste el marco Aurora!', 'Tu primer ejercicio agregado tiene premio.', 'gifts');
         }

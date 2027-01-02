@@ -101,6 +101,13 @@ final class MedalBook
     {
         yield from self::MILESTONES;
         yield from self::MORE;
+        foreach (RankPath::RANKS as $index => [$code, $name, , , , $reward]) {
+            $steps = RankPath::thresholds($index);
+            $goals = array_map(fn ($n) => $steps[0] + intdiv(($steps[1] - $steps[0]) * $n, 2), range(2, 8));
+            yield ['rank_'.$code, 'Ascenso de '.$name,
+                "Avanza desde $name II hasta $name V para ganar el marco $reward.",
+                'Trayectoria', 'total_xp', $goals, 'XP'];
+        }
         foreach (self::GROUPS as $code => [$group, $title, $variety]) {
             $muscle = strtolower($group);
             yield [$code, $title, "Registra series de $muscle.", 'Músculos', $code, self::PRACTICE, 'series'];

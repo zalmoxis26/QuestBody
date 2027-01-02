@@ -74,14 +74,7 @@ class TrainingProgress
             'agility_minutes' => (int) ($minutes['agility'] ?? 0),
             'mobility_minutes' => (int) ($minutes['mobility'] ?? 0),
             'completed_missions' => (clone $completed)->count(),
-            'rank' => match (true) {
-                $level === 50 => 'Leyenda',
-                $level >= 25 => 'Élite',
-                $level >= 10 => 'Campeón',
-                $level >= 5 => 'Veterano',
-                $level >= 3 => 'Atleta',
-                default => 'Aprendiz',
-            },
+            'rank' => RankPath::summary($total)['label'],
         ];
     }
 

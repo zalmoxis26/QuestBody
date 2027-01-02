@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Game\RankPath;
 use App\Models\User;
 use Database\Seeders\GameContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +41,84 @@ class GameJournalTest extends TestCase
     private function notices(): array
     {
         return array_column($this->getJson('/juego/panel')->assertOk()->json('inbox.items'), null, 'id');
+    }
+
+    public function test_rank_grades_follow_the_original_level_boundaries_and_continue_at_the_cap(): void
+    {
+        $starts = [0, 250, 700, 2700, 16200, 63700];
+        foreach ($starts as $i => $xp) {
+            $state = RankPath::summary($xp);
+            $this->assertSame($i, $state['current']);
+            $this->assertSame(1, $state['rows'][$i]['grade']);
+            if ($xp > 0) {
+                $prior = RankPath::summary($xp - 1);
+                $this->assertSame($state['label'], $prior['next']);
+                $this->assertSame(5, $prior['rows'][$i - 1]['grade']);
+            }
+            foreach ($state['rows'][$i]['goals'] as $index => $threshold) {
+                $this->assertSame($index + 1, RankPath::summary($threshold)['rows'][$i]['grade']);
+                if ($threshold > 0) {
+                    $this->assertSame($threshold, RankPath::summary($threshold - 1)['target']);
+                }
+            }
+        }
+        $this->assertSame('Leyenda V', RankPath::summary(100000)['label']);
+        $this->assertNull(RankPath::summary(100001)['target']);
+    }
+
+    public function test_rank_title_grows_and_frame_and_achievement_follow_corrected_xp(): void
+    {
+        $this->createCharacter();
+        $url = '/juego/aventura';
+        $this->postJson($url, ['action' => 'equip', 'code' => 'rookie'])->assertOk()
+            ->assertJsonPath('items.0.name', 'Aprendiz I')->assertJsonPath('items.0.equipped', true);
+        $equip = ['action' => 'equip', 'code' => 'sprout'];
+        $this->postJson($url, $equip)->assertConflict();
+        $this->postJson($url, ['action' => 'buy', 'code' => 'sprout'])->assertConflict();
+        $this->postJson($url, ['action' => 'equip', 'code' => 'athlete'])->assertConflict();
+        for ($i = 0; $i < 3; $i++) {
+            $this->activity('walking', ['minutes' => 60]);
+        }
+        $id = $this->activity('walking', ['minutes' => 15]);
+        $this->getJson('/juego/panel')->assertOk()->assertJsonPath('adventure.rank', 'Aprendiz IV')
+            ->assertJsonPath('adventure.path.next', 'Aprendiz V')->assertJsonPath('adventure.path.target', 200)
+            ->assertJsonPath('adventure.items.0.equipped', true)->assertJsonPath('adventure.items.0.name', 'Aprendiz IV');
+        $this->putJson("/juego/actividades/$id", ['minutes' => 20])->assertOk();
+        $items = $this->postJson($url, $equip)->assertOk()->assertJsonPath('coins', 20)->json('items');
+        $this->assertTrue(array_column($items, 'equipped', 'code')['sprout']);
+        $this->assertSame(7, $this->medals()['rank_rookie']['tier']);
+        $this->assertArrayHasKey('frame:rookie', $this->notices());
+        $this->postJson('/juego/medallas/celebrar')->assertOk();
+        $this->deleteJson("/juego/actividades/$id")->assertOk();
+        $items = $this->getJson('/juego/panel')->assertOk()->json('adventure.items');
+        $this->assertFalse(array_column($items, 'equipped', 'code')['sprout']);
+        $this->assertArrayNotHasKey('frame:rookie', $this->notices());
+        $this->activity('walking', ['minutes' => 20]);
+        $events = $this->postJson('/juego/medallas/celebrar')->assertOk()->json('events');
+        $this->assertNotContains('rank_rookie', array_column($events, 'code'));
+        $this->activity('walking', ['minutes' => 50]);
+        $this->postJson($url, ['action' => 'equip', 'code' => 'athlete'])->assertOk()
+            ->assertJsonPath('rank', 'Atleta I')->assertJsonPath('items.0.equipped', false)
+            ->assertJsonPath('items.1.equipped', true);
+    }
+
+    public function test_new_cosmetics_charge_once_and_keep_one_item_per_slot(): void
+    {
+        $this->createCharacter();
+        $this->postJson('/juego/avisos/bienvenida')->assertOk();
+        $this->putJson('/juego/entrenamiento/hoy', ['exercises' => ['walking']])->assertOk();
+        $url = '/juego/aventura';
+        $items = $this->getJson('/juego/panel')->assertOk()->json('adventure.items');
+        $this->assertCount(30, array_filter($items, fn ($i) => $i['slot'] === 'frame'));
+        $this->assertCount(count($items), array_unique(array_column($items, 'code')));
+        foreach (['buy', 'buy', 'equip'] as $action) {
+            $this->postJson($url, ['action' => $action, 'code' => 'reef'])->assertOk()->assertJsonPath('coins', 12);
+        }
+        $this->postJson($url, ['action' => 'equip', 'code' => 'pioneer'])->assertOk();
+        $items = $this->postJson($url, ['action' => 'equip', 'code' => 'aurora'])->assertOk()->json('items');
+        $this->assertEqualsCanonicalizing(['pioneer', 'aurora'], array_column(array_filter($items, fn ($i) => $i['equipped']), 'code'));
+        $this->createCharacter();
+        $this->postJson($url, ['action' => 'equip', 'code' => 'reef'])->assertConflict();
     }
 
     public function test_welcome_is_server_priced_once_per_character_and_inbox_is_private(): void
@@ -140,7 +219,7 @@ class GameJournalTest extends TestCase
         $owner = $this->createCharacter();
         $this->postJson($url, ['tier' => 7])->assertUnprocessable();
         $medals = $this->medals();
-        $this->assertCount(78, $medals);
+        $this->assertCount(84, $medals);
         $this->assertCount(10, array_unique(array_column($medals, 'group')));
         $this->assertSame('Piedra', $medals['first_avatar']['rank']);
         $this->assertSame([], $medals['triad']['goals']);

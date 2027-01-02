@@ -1,12 +1,13 @@
-import { BadgeCheck, Check, Coins, Crown, Flame, Gift, Gem, LockKeyhole, Sparkles, Swords, Trophy, X } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { dayLabel, useJournal, type Adventure, type Cosmetic, type Quest } from './journal';
+import { Check, Coins, Flame, Gift, Gem, Sparkles, Swords, Trophy, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { dayLabel, useJournal, type Adventure, type Quest } from './journal';
 import { GameError, gameRequest } from './http';
+import Wardrobe, { type InventoryTab } from './wardrobe';
 import { playGameSound } from './game-sound';
 
 const labels = { bonus: 'Especial del día', weekly: 'Semanal', monthly: 'Mensual', season: 'Temporada', boss: 'Jefe semanal' };
 const symbols = { bonus: Sparkles, weekly: Flame, monthly: Trophy, season: Gem, boss: Swords };
-const tints: Record<string, string> = { aurora: '#70edf9', mint: '#6df0bb', nova: '#b998ff', ember: '#ff835f', sun: '#ffcf63' };
+
 type Action = 'buy' | 'claim' | 'equip' | 'unequip';
 type Submit = (action: Action, code: string, name: string) => void;
 
@@ -67,23 +68,7 @@ function QuestCard({ quest, submit, busy }: { quest: Quest; submit: Submit; busy
     </article>;
 }
 
-function ItemCard({ item, submit, busy, coins }: { item: Cosmetic; submit: Submit; busy: boolean; coins: number }) {
-    const frame = item.slot === 'frame';
-    const action = item.equipped ? 'unequip' : item.available ? 'equip' : 'buy';
-    const locked = action === 'buy' && (!item.price || item.purchased);
-    return <article className="qh-card qh-item" data-code={item.code} data-rarity={item.rarity} data-equipped={item.equipped}>
-        <div className="qh-between"><small>{frame ? 'Marco' : 'Título'}</small>{item.equipped ? <BadgeCheck size={17}/> : locked && <LockKeyhole size={14}/>}</div>
-        {frame ? <div className="qh-frame" style={{ color: tints[item.code] }}><Gem size={24}/></div> : <Crown className="qh-crown" size={34}/>}
-        <strong>{item.name}</strong><small>{item.rarity} · {item.price ? item.price + ' monedas' : item.level ? 'Nv. ' + item.level : 'Regalo'}</small>
-        <button className="qh-btn" disabled={busy || locked || (action === 'buy' && coins < item.price)} type="button"
-            onClick={() => submit(action, item.code, item.name)}>
-            {action === 'unequip' ? 'Retirar' : action === 'equip' ? 'Equipar' : locked ?
-                item.purchased ? 'En pausa' : 'Nivel ' + item.level : coins < item.price ? 'Faltan ' + (item.price - coins) : 'Comprar'}
-        </button>
-    </article>;
-}
-
-export default function AdventurePanel({ shop = false }: { shop?: boolean }) {
+export default function AdventurePanel({ shop, portrait, alias }: { shop?: Exclude<InventoryTab, 'Equipo'>; portrait?: ReactNode; alias?: string }) {
     const { report, updateAdventure, refresh } = useJournal();
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
@@ -118,28 +103,18 @@ export default function AdventurePanel({ shop = false }: { shop?: boolean }) {
             await refresh();
         } finally { setBusy(false); }
     }
-    const gifts = state.items.filter(item => !item.level && !item.price);
+
     const quests = [...state.quests].sort((a, b) => Number(b.type === 'boss') - Number(a.type === 'boss'));
     return <div className="qh-stack">
-        <div className="qh-stats qh-wallet">
+        {!shop && <div className="qh-stats qh-wallet">
             <div><Coins size={17}/><strong>{state.coins}</strong><small>Monedas</small></div>
             <div><Flame size={17}/><strong>{state.streak}</strong><small>Días en racha</small></div>
             <div><Gift size={17}/><strong>{state.chests}</strong><small>Cofres abiertos</small></div>
-        </div>
+        </div>}
         {state.shortfall > 0 && <p className="qb-alert">Una corrección ajustó tu saldo. Recupera {state.shortfall} monedas para reactivar todas tus compras.</p>}
         {message && <p role="status" className="qh-earned">{message}</p>}
         {error && <p role="alert" className="qb-alert">{error}</p>}
-        {shop ? <>
-            <small>Recibes una moneda por cada 10 XP acumulados y más al reclamar retos. Los marcos y títulos cambian la apariencia de tu personaje.</small>
-            {gifts.length > 0 && <section className="qn-gifts"><h3><Gift size={18}/> Tus regalos</h3>
-                <div className="qh-items">{gifts.map(item => <ItemCard key={item.code} item={item} submit={submit} busy={busy} coins={state.coins}/>)}</div>
-            </section>}
-            {['Marcos', 'Títulos de la tienda', 'Títulos por rango'].map((label, index) => <section key={label}>
-                <h3>{label}</h3>
-                <div className="qh-items">{state.items.filter(item => !gifts.includes(item) && (index === 0 ? item.slot === 'frame' : item.slot === 'title' && !!item.price === (index === 1)))
-                    .map(item => <ItemCard key={item.code} item={item} submit={submit} busy={busy} coins={state.coins}/>)}</div>
-            </section>)}
-        </> : <>
+        {shop ? <Wardrobe key={shop} tab={shop} state={state} submit={submit} busy={busy} portrait={portrait} alias={alias}/> : <>
             <small>Los días de descanso del calendario conservan la racha. Reclama tus monedas antes de que termine cada reto y úsalas en Inventario.</small>
             {quests.map(quest => <QuestCard key={quest.code} quest={quest} submit={submit} busy={busy}/>)}
         </>}

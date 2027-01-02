@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { inventoryTabs, type InventoryTab } from './wardrobe';
 import AdventurePanel from './adventure';
 import Performance from './performance';
 import Physique from './physique';
@@ -14,7 +16,7 @@ const pages = ['Medallas', 'Rendimiento', 'Cuerpo', 'Retos'] as const;
 export type Page = typeof pages[number];
 type Props = {
     inspectMedal: (code: string) => void;
-    shop: boolean; setShop: (open: boolean) => void;
+    shop: InventoryTab; setShop: (open: InventoryTab) => void; portrait: ReactNode; alias: string;
     page: Page; setPage: (page: Page) => void;
     view: 'today' | 'inventory' | 'progress';
     revision: number;
@@ -28,7 +30,7 @@ function localDate(date: string) {
     return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 }
 
-export default function PlayerCollection({ inspectMedal, view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
+export default function PlayerCollection({ portrait, alias, inspectMedal, view, page, setPage, shop, setShop, revision, onAppearance, onProgress }: Props) {
     const { report, refresh: refreshPanel } = useJournal();
     const [data, setData] = useState<ProgressResponse | null>(null);
     const [busy, setBusy] = useState(false);
@@ -117,9 +119,9 @@ export default function PlayerCollection({ inspectMedal, view, page, setPage, sh
             {error && <p className="qb-alert" role="alert">{error}</p>}
             {notice && <p className="qb-equipped-label" role="status">{notice}</p>}
             {busy && !data && <p role="status" className="qb-muted">Cargando…</p>}
-            {view === 'inventory' && <div className="qb-training-tabs qh-nav">
-                {['Equipo', 'Tienda y títulos'].map((label, i) => <button type="button" key={label} aria-pressed={shop === !!i} onClick={() => {
-                    playGameSound('navigate'); setNotice(''); setShop(!!i);
+            {view === 'inventory' && <div className="qr-tabs" role="group" aria-label="Categorías de inventario">
+                {inventoryTabs.map(label => <button type="button" key={label} aria-pressed={shop === label} onClick={() => {
+                    playGameSound('navigate'); setNotice(''); setShop(label);
                 }}>{label}</button>)}
             </div>}
             {view === 'progress' && <div className="qb-training-tabs qh-nav qh-pages">
@@ -130,8 +132,8 @@ export default function PlayerCollection({ inspectMedal, view, page, setPage, sh
             {view === 'progress' && page === 'Rendimiento' && <Performance/>}
             {view === 'progress' && page === 'Cuerpo' && (report ? <Physique today={report.local_date} rows={report.body}/> : <p className="qb-muted">Cargando medidas…</p>)}
             {view === 'progress' && page === 'Retos' && <AdventurePanel/>}
-            {view === 'inventory' && shop && <AdventurePanel shop/>}
-            {data && view === 'inventory' && !shop && <>
+            {view === 'inventory' && shop !== 'Equipo' && <AdventurePanel shop={shop} portrait={portrait} alias={alias}/>}
+            {data && view === 'inventory' && shop === 'Equipo' && <>
                 <p className="qb-collection-caption">{data.items.filter((item) => item.owned).length}/{data.items.length} {data.items.length === 1 ? 'objeto desbloqueado' : 'objetos desbloqueados'}</p>
                 {!data.items.length && <p className="qb-muted">Todavía no hay accesorios disponibles.</p>}
                 <div className="qb-collection-list">
