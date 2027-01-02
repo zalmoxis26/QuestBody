@@ -31,14 +31,31 @@ if [[ ! -f public/build/manifest.json ]]; then
     npm run build
 fi
 
-# Detener únicamente servidores artisan de este proyecto, no otros procesos del puerto.
+# Artisan puede dejar un proceso hijo de PHP escuchando en el puerto.
+# Solo detenemos procesos PHP de este proyecto que sean Artisan o su servidor 8000.
 while IFS= read -r pid; do
     [[ -n "$pid" ]] || continue
     process_dir=$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)
-    if [[ "$process_dir" == "$project_dir" ]]; then
+    [[ "$process_dir" == "$project_dir" ]] || continue
+    args=()
+    mapfile -d '' -t args < "/proc/$pid/cmdline" 2>/dev/null || continue
+    [[ ${#args[@]} -gt 1 ]] || continue
+    executable=${args[0]##*/}
+    [[ "$executable" =~ ^php([0-9]+(\.[0-9]+)*)?$ ]] || continue
+    stop=false
+    if [[ "${args[1]##*/}" == artisan && "${args[2]:-}" == serve ]]; then
+        stop=true
+    else
+        for ((i=1; i+1<${#args[@]}; i++)); do
+            if [[ "${args[i]}" == -S && "${args[i+1]}" =~ ^(0\.0\.0\.0|127\.0\.0\.1|localhost|\[::\]):8000$ ]]; then
+                stop=true
+            fi
+        done
+    fi
+    if [[ "$stop" == true ]]; then
         kill "$pid" 2>/dev/null || true
     fi
-done < <(pgrep -f '[p]hp artisan serve' || true)
+done < <(pgrep -u "$(id -u)" -f '[p]hp' || true)
 
 # Dar tiempo a que el servidor anterior libere el puerto.
 for _ in {1..20}; do
