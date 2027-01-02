@@ -114,7 +114,7 @@ export default function AdventurePanel({ shop, portrait, alias }: { shop?: Exclu
         {state.shortfall > 0 && <p className="qb-alert">Una corrección ajustó tu saldo. Recupera {state.shortfall} monedas para reactivar todas tus compras.</p>}
         {message && <p role="status" className="qh-earned">{message}</p>}
         {error && <p role="alert" className="qb-alert">{error}</p>}
-        {shop ? <Wardrobe key={shop} tab={shop} state={state} submit={submit} busy={busy} portrait={portrait} alias={alias}/> : <>
+        {shop ? <Wardrobe error={error} key={shop} tab={shop} state={state} submit={submit} busy={busy} portrait={portrait} alias={alias}/> : <>
             <small>Los días de descanso del calendario conservan la racha. Reclama tus monedas antes de que termine cada reto y úsalas en Inventario.</small>
             {quests.map(quest => <QuestCard key={quest.code} quest={quest} submit={submit} busy={busy}/>)}
         </>}

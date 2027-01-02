@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, Check, ChevronDown, Coins, Compass, Crown, Flame, Gem, Hammer, Infinity, LockKeyhole, Mountain, Orbit, Shield, Sparkles, Sun, X, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Check, ChevronDown, Coins, Compass, Crown, Eye, Flame, Gem, Hammer, Infinity, LockKeyhole, Mountain, Orbit, Shield, Sparkles, Sun, X, type LucideIcon } from 'lucide-react';
 import { FramePortrait, frameStyle, RankSeal } from './frame-art';
 import { amount, type Adventure, type Cosmetic, type RankRow } from './journal';
 import { playGameSound } from './game-sound';
@@ -8,7 +8,7 @@ export const inventoryTabs = ['Rangos', 'Marcos', 'Títulos', 'Equipo'] as const
 export type InventoryTab = typeof inventoryTabs[number];
 type Controls = { busy: boolean; submit: (action: 'buy' | 'equip' | 'unequip', code: string, name: string) => void };
 type Props = Controls & {
-    tab: Exclude<InventoryTab, 'Equipo'>; state: Adventure; portrait: ReactNode; alias?: string;
+    error: string; tab: Exclude<InventoryTab, 'Equipo'>; state: Adventure; portrait: ReactNode; alias?: string;
 };
 const numerals = ['I','II','III','IV','V'];
 const titleIcons: Record<string, LucideIcon> = {
@@ -35,7 +35,7 @@ function Steps({ row, detailed = false }: { row: RankRow; detailed?: boolean }) 
     </div>;
 }
 
-function RankList({ state, ...controls }: Props) {
+function RankList({ state, inspect, busy, submit }: Props & { inspect: (code: string) => void }) {
     const path = state.path;
     const row = path.rows[path.current];
     const [open, setOpen] = useState<number | null>(path.current);
@@ -67,11 +67,12 @@ function RankList({ state, ...controls }: Props) {
                     </button>
                     {open === i && <div className="qr-expanded">
                         <Steps row={rank} detailed/>
-                        <div className="qr-reward">
+                        <button type="button" className="qr-reward" onClick={() => inspect(rank.frame)} aria-label={'Probar ' + rank.reward}>
                             <FramePortrait code={rank.frame}><Gem size={18}/></FramePortrait>
-                            <div><small>{rank.grade === 5 ? 'Marco desbloqueado' : 'Marco de ' + rank.name + ' V'}</small><strong>{rank.reward}</strong></div>
-                        </div>
-                        <div className="qr-line"><span>Título · {rank.label}</span><ItemAction {...controls} item={title} coins={state.coins}/></div>
+                            <span><small>{rank.grade === 5 ? 'Marco desbloqueado' : 'Marco de ' + rank.name + ' V'}</small><strong>{rank.reward}</strong></span>
+                            <span><Eye size={16}/>Probar</span>
+                        </button>
+                        <div className="qr-line"><span>Título · {rank.label}</span><ItemAction busy={busy} submit={submit} item={title} coins={state.coins}/></div>
                     </div>}
                 </article>;
             })}
@@ -101,7 +102,7 @@ export default function Wardrobe(props: Props) {
         playGameSound('open');
     }
     return <div className="qr-inventory">
-        {tab === 'Rangos' ? <RankList {...props}/> : <>
+        {tab === 'Rangos' ? <RankList {...props} inspect={inspect}/> : <>
             <div className="qr-identity">
                 <FramePortrait code={frame?.code}>{portrait}</FramePortrait>
                 <div><strong>{alias}</strong><small>{title?.name ?? state.rank}</small>
@@ -117,7 +118,7 @@ export default function Wardrobe(props: Props) {
                 {(frames ? ['Todos','Míos','Tienda','Ascensos'] : ['Todos','Míos','Tienda']).map(f =>
                     <button type="button" key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); playGameSound('tick'); }}>{f}</button>)}
             </div>
-            {!frames && <small>Los títulos de rango se equipan en Rangos.</small>}
+            <small>{frames ? 'Toca un marco para probarlo en tu avatar.' : 'Toca un título para probarlo. Los de rango se equipan en Rangos.'}</small>
             {!filtered.length && <p className="qb-muted">Sin resultados para estos filtros.</p>}
             <div className="qr-grid" key={filter + rarity}>
                 {filtered.map(item => {
@@ -141,13 +142,17 @@ export default function Wardrobe(props: Props) {
             {sample && <>
                 <button className="qr-close" type="button" aria-label="Cerrar vista previa" onClick={() => dialog.current?.close()}><X size={20}/></button>
                 <small>Vista previa · {sample.rarity}</small>
-                <FramePortrait code={frames ? sample.code : frame?.code}>{portrait}</FramePortrait>
-                <strong>{alias}</strong><span>{frames ? title?.name ?? state.rank : sample.name}</span>
+                <FramePortrait code={sample.slot === 'frame' ? sample.code : frame?.code}>{portrait}</FramePortrait>
+                <strong>{alias}</strong><span>{sample.slot === 'frame' ? title?.name ?? state.rank : sample.name}</span>
                 <hr/><h3>{sample.name}</h3>
                 <small>{sample.available ? sample.equipped ? 'En uso' : 'En tu colección' : sample.requirement ?
                     'Alcanza ' + sample.requirement + ' · Faltan ' + amount(sample.requiredXp! - state.path.xp) + ' XP' :
                     sample.price + ' monedas · Tienes ' + state.coins}</small>
-                <ItemAction item={sample} coins={state.coins} busy={busy} submit={(...args) => { dialog.current?.close(); submit(...args); }}/>
+                {props.error && <small role="alert">{props.error}</small>}
+                <ItemAction item={sample} coins={state.coins} busy={busy} submit={(action, code, name) => {
+                    if (action !== 'buy') dialog.current?.close();
+                    submit(action, code, name);
+                }}/>
             </>}
         </dialog>
     </div>;
