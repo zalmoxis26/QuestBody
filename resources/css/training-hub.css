@@ -280,6 +280,7 @@
 .qb-quick-groups button[data-complete=true] { background:#24332b; border-color:#66854f; color:#d4f6a7; }
 .qb-quick-groups button[data-complete=true] > svg:first-child { color:#c4f578; }
 .qb-quick-groups button:disabled:not([data-complete=true]) { opacity:.48; }
+.qb-quick-groups button .qb-quick-history { display:flex; align-items:center; gap:3px; color:#c4e8b5; }
 .qb-quick-plus { position:absolute; right:5px; top:5px; color:var(--qb-accent); }
 .qb-quick-routine p { min-height:14px; color:var(--qb-muted); font-size:11px; line-height:1.45; }
 @media(max-width:365px) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exerciseGroup, fillRoutineGroup } from '../../resources/js/game/routine-fill.ts';
+import { exerciseGroup, fillRoutineGroup, previousRoutine } from '../../resources/js/game/routine-fill.ts';
 
 const item = (code, muscle_group, category = 'strength') => ({ code, name: code, muscle_group, category });
 const chest = ['bench_press', 'incline_press', 'pec_deck', 'chest_press', 'qb-cruces-en-polea-alta', 'qb-flexiones-clasicas']
@@ -39,4 +39,34 @@ test('missing suggestions use only matching visible catalog alternatives', () =>
     assert.equal(result.limited, false);
     assert.equal(exerciseGroup(item('ride', 'Piernas', 'cardio')), 'Cardio');
     assert.equal(exerciseGroup(chest[0]), 'Pecho');
+});
+
+test('reuse only the latest earlier workout for the group, in its original order, then complete defaults', () => {
+    const history = [
+        { date: '2027-01-09', codes: ['overhead_triceps'] },
+        { date: '2027-01-08', codes: ['bench_press'] },
+        { date: '2027-01-06', codes: ['preacher_curl', 'hammer_curl', 'bench_press', 'preacher_curl', 'not-visible'] },
+        { date: '2027-01-04', codes: ['qb-extension-de-triceps-en-maquina'] },
+    ];
+    const last = previousRoutine(catalog, 'Brazos', '2027-01-09', history, []);
+    assert.deepEqual(last, { source: 'history', date: '2027-01-06', codes: ['preacher_curl', 'hammer_curl'] });
+    assert.deepEqual(fillRoutineGroup(catalog, [], 'Brazos', 4, last.codes).codes,
+        ['preacher_curl', 'hammer_curl', 'dumbbell_curl', 'triceps_pushdown']);
+    assert.deepEqual(fillRoutineGroup(catalog, ['hammer_curl'], 'Brazos', 4, last.codes).codes,
+        ['hammer_curl', 'preacher_curl', 'dumbbell_curl', 'triceps_pushdown']);
+    assert.equal(previousRoutine(catalog, 'Brazos', '2027-01-06', history, []).date, '2027-01-04');
+});
+
+test('an earlier custom planned day is a fallback, and missing history uses defaults', () => {
+    const planned = [
+        { date: '2027-01-08', codes: ['hammer_curl', 'preacher_curl'] },
+        { date: '2027-01-10', codes: ['triceps_pushdown'] },
+    ];
+    assert.deepEqual(previousRoutine(catalog, 'Brazos', '2027-01-09', [], planned),
+        { source: 'plan', date: '2027-01-08', codes: ['hammer_curl', 'preacher_curl'] });
+    assert.equal(previousRoutine(catalog, 'Pecho', '2027-01-09', [], planned), null);
+    assert.equal(previousRoutine(catalog, 'Brazos', '2027-01-08', [], planned), null);
+    const historical = [{ date: '2026-12-28', codes: ['overhead_triceps'] }];
+    assert.equal(previousRoutine(catalog, 'Brazos', '2027-01-09', historical, planned).source, 'history');
+    assert.equal(fillRoutineGroup(catalog, [], 'Pecho', 6).codes.length, 6);
 });

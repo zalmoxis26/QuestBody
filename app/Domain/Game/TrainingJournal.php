@@ -38,6 +38,54 @@ final class TrainingJournal
             ->orderBy('id', $direction)->orderBy('mission', $direction)->cursor();
     }
 
+    /**
+     * Compact history for the weekly planner: all dates this week and the most
+     * recent earlier date for each visible exercise. No per-set history limit.
+     */
+    public static function routineHistory(Player $player, CarbonImmutable $now, array $visibleCodes): array
+    {
+        $today = $now->toDateString();
+        $weekStart = $now->startOfWeek(\Carbon\CarbonInterface::MONDAY)->toDateString();
+        $sets = DB::table('exercise_sets as s')
+            ->join('workout_sessions as w', 'w.id', '=', 's.workout_session_id')
+            ->join('player_missions as m', 'm.id', '=', 'w.player_mission_id')
+            ->join('exercises as e', 'e.id', '=', 'm.exercise_id')
+            ->where('m.player_id', $player->id)->where('m.local_date', '<=', $today)
+            ->where('s.kind', '!=', 'warmup')
+            ->selectRaw('e.code, DATE(m.local_date) as local_date, s.recorded_at');
+        $extras = DB::table('player_activities as s')
+            ->join('exercises as e', 'e.id', '=', 's.exercise_id')
+            ->where('s.player_id', $player->id)->whereNull('s.deleted_at')
+            ->where('s.local_date', '<=', $today)->where('s.kind', '!=', 'warmup')
+            ->selectRaw('e.code, DATE(s.local_date) as local_date, s.recorded_at');
+
+        $days = $older = [];
+        $visible = array_fill_keys($visibleCodes, true);
+        $rows = DB::query()->fromSub($sets->unionAll($extras), 'entries')
+            ->selectRaw('code, local_date, MIN(recorded_at) as first_entry')
+            ->groupBy('code', 'local_date')
+            ->orderByDesc('local_date')->orderBy('first_entry')->orderBy('code')->cursor();
+        foreach ($rows as $row) {
+            if (! isset($visible[$row->code])) {
+                continue;
+            }
+            if ($row->local_date < $weekStart) {
+                if (isset($older[$row->code])) {
+                    continue;
+                }
+                $older[$row->code] = true;
+            }
+            $days[$row->local_date][] = $row->code;
+        }
+
+        $history = [];
+        foreach ($days as $date => $codes) {
+            $history[] = ['date' => $date, 'codes' => $codes];
+        }
+
+        return $history;
+    }
+
     /** Keep the latest earlier visit intact, including every set and its original unit. */
     public static function exerciseHistory(Player $player, int $exerciseId, CarbonImmutable $now): array
     {

@@ -32,6 +32,8 @@ const suggestions: Record<RoutineGroup, string[]> = {
     Agilidad: ['balance', 'side_steps', 'qb-escalera-de-agilidad', 'qb-pasos-en-cuadricula', 'qb-marcha-cruzada', 'qb-desplazamiento-en-ocho'],
 };
 
+export type RoutineHistoryDay = { date: string; codes: string[] };
+
 type CatalogExercise = Pick<TrainingExercise, 'code' | 'name' | 'category' | 'muscle_group'>;
 
 export function groupCount(catalog: CatalogExercise[], selected: string[], group: RoutineGroup) {
@@ -39,11 +41,27 @@ export function groupCount(catalog: CatalogExercise[], selected: string[], group
     return catalog.filter(exercise => codes.has(exercise.code) && exerciseGroup(exercise) === group).length;
 }
 
-export function fillRoutineGroup(catalog: CatalogExercise[], selected: string[], group: RoutineGroup, target: 4 | 6) {
+// Ignore the target day itself and future records; a group can include exercises
+// from both daily missions and extras. A custom earlier calendar day is useful
+// when the player has not yet logged a workout for this group.
+export function previousRoutine(catalog: CatalogExercise[], group: RoutineGroup, targetDate: string,
+    history: RoutineHistoryDay[], planned: RoutineHistoryDay[]) {
+    const matching = new Set(catalog.filter(exercise => exerciseGroup(exercise) === group).map(exercise => exercise.code));
+    for (const [source, days] of [['history', history], ['plan', planned]] as const) {
+        const previous = days.filter(day => day.date < targetDate && day.codes.some(code => matching.has(code)))
+            .sort((a, b) => b.date.localeCompare(a.date))[0];
+        if (previous) {
+            return { source, date: previous.date, codes: [...new Set(previous.codes.filter(code => matching.has(code)))] };
+        }
+    }
+    return null;
+}
+
+export function fillRoutineGroup(catalog: CatalogExercise[], selected: string[], group: RoutineGroup, target: 4 | 6, previousCodes: string[] = []) {
     const existing = groupCount(catalog, selected, group);
     const wanted = Math.max(0, target - existing);
     const capacity = Math.max(0, routineDayLimit - selected.length);
-    const preferred = suggestions[group];
+    const preferred = [...new Set([...previousCodes, ...suggestions[group]])];
     const order = new Map(preferred.map((code, i) => [code, i]));
     const used = new Set(selected);
     const candidates = catalog.filter(exercise => exerciseGroup(exercise) === group && !used.has(exercise.code))

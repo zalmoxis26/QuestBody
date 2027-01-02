@@ -141,12 +141,13 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
     const dayExercises = week[day] ?? [];
     const todayCodes = data?.today ?? [];
     const extras = (data?.week[data.weekday - 1] ?? []).filter(code => !dailyCodes.includes(code) && !todayCodes.includes(code));
-    const dates = weekdays.map((_, index) => {
+    const calendarDates = weekdays.map((_, index) => {
         if (!data) return '';
         const date = new Date(data.local_date + 'T12:00:00Z');
         date.setUTCDate(date.getUTCDate() + index + 1 - data.weekday);
-        return date.getUTCDate();
+        return date.toISOString().slice(0, 10);
     });
+    const dates = calendarDates.map(date => date ? Number(date.slice(-2)) : '');
     const todaysLogs = data?.activities.filter((entry) => entry.local_date === data.local_date) ?? [];
     const handledLocate = useRef(0);
     useEffect(() => {
@@ -180,7 +181,7 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
         setBusy(true); setError(''); setNotice(''); playGameSound('select');
         try {
             const result = await gameRequest<Additions & { week: string[][] }>('/juego/rutina', 'PUT', { week });
-            setData((previous) => previous ? { ...previous, week: result.week } : previous);
+            setData((previous) => previous ? { ...previous, week: result.week, has_custom_week: true } : previous);
             lastWeek.current = result.week;
             setWeek(result.week);
             setPickerOpen(false);
@@ -307,7 +308,10 @@ export default function Training({ celebrate, mode, visible, goal, unit, onProgr
             </button>)}</div>
             <div className="qb-collection-subheading"><h4>{fullDays[day]}{day === data.weekday - 1 ? ' · Hoy' : ''}</h4><button type="button" className="qb-add-exercise" aria-expanded={pickerOpen} onClick={() => { playGameSound(pickerOpen ? 'close' : 'open'); setPickerOpen(!pickerOpen); }} disabled={busy}>{pickerOpen ? <><X size={18}/> Cerrar</> : <><Plus size={18}/> Manual</>}</button></div>
             <RoutineQuickFill key={day} catalog={data.catalog} codes={dayExercises} target={quickTarget} setTarget={setQuickTarget}
-                disabled={busy} change={updateDay}/>
+                disabled={busy} change={updateDay} targetDate={calendarDates[day]}
+                history={data.routine_history ?? []}
+                planned={week.flatMap((codes, index) => data.has_custom_week || JSON.stringify(codes) !== JSON.stringify(data.default_week[index])
+                    ? [{ date: calendarDates[index], codes }] : [])}/>
             {dayExercises.length > 0 && <p className="qb-collection-caption">Arrastra el asa o usa las flechas. Los primeros tres son misiones de 60 XP. Se conservan las ya iniciadas.</p>}
             {dayExercises.length ? <ReorderList className="qb-collection-list" entries={dayExercises.map(code => ({ key: code, label: exerciseFor(code)?.name ?? code }))}
                 disabled={busy} change={updateDay} render={code => {

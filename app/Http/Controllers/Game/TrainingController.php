@@ -62,6 +62,8 @@ class TrainingController extends Controller
             'local_date' => $now->toDateString(),
             'catalog' => $catalog,
             'activities' => $history,
+            'routine_history' => TrainingJournal::routineHistory($player, $now, $codes),
+            'has_custom_week' => $player->weekly_routine !== null,
             'today' => $today,
         ]);
     }

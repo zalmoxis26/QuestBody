@@ -59,6 +59,8 @@ export type TrainingResponse = {
     local_date: string;
     catalog: TrainingExercise[];
     activities: ActivityRecord[];
+    routine_history: { date: string; codes: string[] }[];
+    has_custom_week: boolean;
     today: string[];
 };
 export type EvolvingMedal = {

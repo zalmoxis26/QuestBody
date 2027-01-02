@@ -44,6 +44,49 @@ class GameTrainingTest extends TestCase
         $this->actingAs($owner)->getJson('/juego/rutina')->assertOk()->assertJsonPath('week', $week);
     }
 
+    public function test_routine_history_combines_missions_and_extras_by_local_day_and_is_private(): void
+    {
+        $this->seed(GameContentSeeder::class);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-23 19:00:00', 'UTC'));
+        $owner = $this->createCharacter();
+        $record = fn (string $code, array $extra = []) => $this->postJson('/juego/actividades', [
+            'request_id' => (string) Str::uuid(), 'exercise_code' => $code,
+            'reps' => 8, 'load' => '20', 'unit' => 'kg',
+        ] + $extra)->assertCreated();
+        $record('hammer_curl');
+        $record('preacher_curl');
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-04 19:00:00', 'UTC'));
+        $record('dumbbell_curl');
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-06 19:00:00', 'UTC'));
+        $week = [[], [], ['hammer_curl'], [], [], [], []];
+        $this->putJson('/juego/rutina', compact('week'))->assertOk();
+        $mission = $this->postJson('/juego/misiones/hoy')->assertOk()->json('missions.0.id');
+        $session = $this->postJson("/juego/misiones/{$mission}/sesion")->assertOk()->json('mission.session.id');
+        $this->postJson("/juego/sesiones/{$session}/series", [
+            'request_id' => (string) Str::uuid(), 'position' => 1, 'reps' => 8, 'load' => '20', 'unit' => 'kg',
+        ])->assertCreated();
+        $this->travel(1)->minutes();
+        $record('triceps_pushdown');
+        $record('triceps_pushdown');
+        $record('bench_press', ['kind' => 'warmup']);
+        $record('incline_press');
+        $id = $this->getJson('/juego/rutina')->assertOk()->json('activities.0.id');
+        $this->deleteJson('/juego/actividades/'.$id)->assertOk();
+
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-01-09 19:00:00', 'UTC'));
+        $expected = [
+            ['date' => '2027-01-06', 'codes' => ['hammer_curl', 'triceps_pushdown']],
+            ['date' => '2027-01-04', 'codes' => ['dumbbell_curl']],
+            ['date' => '2026-12-23', 'codes' => ['hammer_curl', 'preacher_curl']],
+        ];
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('routine_history', $expected)
+            ->assertJsonPath('has_custom_week', true);
+        $this->createCharacter();
+        $this->getJson('/juego/rutina')->assertOk()->assertJsonPath('routine_history', [])
+            ->assertJsonPath('has_custom_week', false);
+        $this->actingAs($owner)->getJson('/juego/rutina')->assertOk()->assertJsonPath('routine_history', $expected);
+    }
+
     public function test_activity_minutes_and_badges_are_idempotent_and_private(): void
     {
         $this->seed(GameContentSeeder::class);

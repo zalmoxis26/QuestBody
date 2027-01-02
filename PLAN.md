@@ -407,7 +407,7 @@ Cada paso debe funcionar con un retrato estático. La escena 3D recibe el mismo 
 
 **Bloque 2B — misiones del calendario y recompensas**
 
-- El calendario de lunes a domingo fija hasta tres misiones según la fecha local. El selector rápido completa cada grupo muscular con 4 o 6 ejercicios, sin repetir ni quitar los anteriores (máximo 10 por día). El orden se modifica con ↑. Los demás ejercicios se pueden importar como extras. Un día vacío es descanso.
+- El calendario de lunes a domingo fija hasta tres misiones según la fecha local. El selector rápido completa cada grupo muscular con 4 o 6 ejercicios, reutilizando primero los del último día registrado del grupo antes de la fecha elegida, o un día anterior del calendario personalizado si no hay historial, sin repetir ni quitar los anteriores (máximo 10 por día). El orden se modifica con ↑. Los demás ejercicios se pueden importar como extras. Un día vacío es descanso.
 - Al guardar, se actualizan las misiones disponibles. Las que tienen sesión iniciada conservan sus registros y ocupan un lugar entre las tres, aunque cambie la rutina.
 - Las metas son 3 series de fuerza, 20 minutos de cardio o 10 minutos de movilidad o agilidad. Los minutos se acumulan en tandas. Cada misión paga 60 XP una sola vez al cumplir la meta. Los minutos cuentan para los atributos y quedan fuera de la XP de actividades extra.
 - Progreso incluye una vitrina desplazable con 86 medallas, filtros por colección y requisitos individuales. La barra de nivel, las tarjetas y los efectos de sonido responden a las acciones. El silencio se guarda por dispositivo y se respeta la preferencia de movimiento reducido.
